@@ -1,0 +1,33 @@
+# MVO Panel — Desenvolvimento de extensões
+
+> Exemplos públicos e contratos para criar addons, módulos servers e hooks do MVO Panel com auxílio de IA.
+
+A documentação descreve a API de extensões demonstrada nestes exemplos. O runtime do painel é fornecido pela instalação licenciada.
+Leia o guia para IA e os contratos; preserve localização, escapes, permissões e credenciais no servidor. Valide no ambiente local.
+
+## Guias
+
+- [Visão geral e instalação](https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/README.md): README.md
+- [Desenvolver personalizações com IA](https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/docs/ai-development.md): docs/ai-development.md
+- [Referência dos contratos de extensão](https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/docs/api-reference.md): docs/api-reference.md
+- [Arquitetura e localização](https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/docs/architecture.md): docs/architecture.md
+- [Testar e validar](https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/docs/testing.md): docs/testing.md
+- [Instalar e usar o servidor MCP](https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/mcp/README.md): mcp/README.md
+- [Guia do addon](https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/modules/addons/example_hello/README.md): modules/addons/example_hello/README.md
+- [Guia do módulo server](https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/modules/servers/example_server/README.md): modules/servers/example_server/README.md
+- [Guia de hooks](https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/hooks/README.md): hooks/README.md
+
+## Exemplos completos
+
+- [Manifesto do addon](https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/modules/addons/example_hello/module.php): modules/addons/example_hello/module.php
+- [Classe do addon](https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/modules/addons/example_hello/HelloAddon.php): modules/addons/example_hello/HelloAddon.php
+- [Template público do addon](https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/modules/addons/example_hello/templates/site/hello.tpl): modules/addons/example_hello/templates/site/hello.tpl
+- [Manifesto do server](https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/modules/servers/example_server/module.php): modules/servers/example_server/module.php
+- [Classe do server](https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/modules/servers/example_server/ExampleServer.php): modules/servers/example_server/ExampleServer.php
+- [Hook de fatura paga](https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/hooks/10-invoice-paid.php): hooks/10-invoice-paid.php
+- [Hook de variáveis de email](https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/hooks/20-email-variables.php): hooks/20-email-variables.php
+- [Hook de ciclo do serviço](https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/hooks/30-service-lifecycle.php): hooks/30-service-lifecycle.php
+
+## Leitura integral
+
+- [llms-full.txt](https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/llms-full.txt): Guias e código dos exemplos reunidos em um único arquivo.

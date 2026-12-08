@@ -75,6 +75,19 @@ php bin/localization-catalogue.php --check
 
 ## CI público e limites
 
-O workflow `PHP syntax` executa lint em PHP 8.2, 8.3 e 8.4. Ele não executa a integração, pois o painel e seu ambiente não fazem parte deste repositório público. Não forneça credenciais de produção ao workflow.
+O workflow `PHP syntax` executa lint em PHP 8.2, 8.3 e 8.4. O workflow `MCP and AI docs` executa a validação JavaScript, a atualização dos arquivos `llms` e os testes MCP em Node 22 e 24. Esses testes iniciam o servidor por stdio, fazem descoberta de ferramentas, leem recursos, chamam as ferramentas e validam o prompt. O PHP gerado pelo scaffold também passa por lint.
+
+Na raiz do repositório, com Node 22+:
+
+```bash
+npm ci
+npm run lint
+npm run docs:check
+npm test
+```
+
+Depois de alterar uma fonte dos documentos de IA, execute `npm run docs:build`, confira o diff e versione os arquivos gerados. A verificação de atualização é determinística e roda no CI.
+
+Os workflows não executam a integração PHP com o painel, pois ele e seu ambiente não fazem parte deste repositório público. Não forneça credenciais de produção ao workflow.
 
 Os testes não certificam uma API comercial, concorrência entre requisições ou a política de permissões de uma extensão futura. Ao adaptar, acrescente os cenários do seu provedor e teste a aplicação por HTTP.

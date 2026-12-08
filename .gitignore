@@ -1,4 +1,4 @@
-# Somente exemplos e documentação pertencem a este repositório.
+# Exemplos, documentação e servidor MCP pertencem a este repositório.
 .env
 .env.*
 *.pem

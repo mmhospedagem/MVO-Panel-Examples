@@ -1,0 +1,1105 @@
+# MVO Panel — Documentação integral para IA
+
+> Gerado por npm run docs:build a partir de fontes públicas versionadas. Não editar manualmente.
+
+Os links relativos de cada trecho são relativos ao arquivo de origem indicado. Use llms.txt para acesso individual.
+
+---
+
+# Visão geral e instalação
+
+Fonte: https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/README.md
+
+<div align="center">
+
+# MVO Panel · Exemplos de extensões
+
+**Seu primeiro addon. Sua próxima integração.**
+
+Exemplos em PHP para criar páginas, provisionar serviços e reagir aos eventos do MVO Panel.
+
+[![PHP syntax](https://github.com/mmhospedagem/MVO-Panel-Examples/actions/workflows/php.yml/badge.svg)](https://github.com/mmhospedagem/MVO-Panel-Examples/actions/workflows/php.yml)
+![PHP 8.2+](https://img.shields.io/badge/PHP-8.2%2B-777BB4?logo=php&logoColor=white)
+[![MIT](https://img.shields.io/badge/licença-MIT-22c55e)](LICENSE)
+
+[Usar com IA](#desenvolva-com-ia) · [Começar](#comece-pelo-addon) · [Addons](modules/addons/example_hello/README.md) · [Servers](modules/servers/example_server/README.md) · [Hooks](hooks/README.md) · [MCP](mcp/README.md)
+
+</div>
+
+---
+
+## O que você encontra aqui
+
+| Quero… | Comece por | O que o exemplo demonstra |
+| --- | --- | --- |
+| Criar um addon | [`example_hello`](modules/addons/example_hello/) | Manifesto, configuração, área administrativa, área do cliente e página pública com Smarty. |
+| Integrar um provedor | [`example_server`](modules/servers/example_server/) | Conexão, criação, suspensão, reativação, encerramento, troca de plano e senha via HTTP/JSON. |
+| Reagir a uma fatura paga | [`10-invoice-paid.php`](hooks/10-invoice-paid.php) | Listener tipado de `InvoicePaid` e registro mínimo no log. |
+| Acrescentar variáveis a um email | [`20-email-variables.php`](hooks/20-email-variables.php) | Filtro `EmailPreSend`, seleção de template e retorno de variáveis. |
+| Acompanhar serviços | [`30-service-lifecycle.php`](hooks/30-service-lifecycle.php) | Listener de `ServiceChanged` com seleção das ações relevantes. |
+
+Os arquivos são pequenos para facilitar a leitura e a adaptação. O servidor usa um **contrato de API didático**: ele não integra automaticamente um provedor comercial. A API temporária dos testes não cria contas, máquinas, cobranças nem envia emails.
+
+## Desenvolva com IA
+
+Forneça o contexto do MVO Panel ao seu assistente antes de pedir uma personalização:
+
+| Opção | Como usar |
+| --- | --- |
+| [llms.txt](https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/llms.txt) | Índice com links diretos para guias, contratos e código de referência. |
+| [llms-full.txt](https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/llms-full.txt) | Documentação e exemplos completos em um arquivo para anexar ou fornecer à IA. |
+| [Servidor MCP](mcp/README.md) | Busca, leitura dos exemplos, geração de arquivos-base e validação estrutural de manifestos no seu cliente de IA. |
+
+O MCP roda localmente com Node.js 22+ e transporte stdio. No checkout deste repositório, execute `npm ci` e configure o cliente para iniciar `node` com o caminho absoluto de `mcp/server.mjs`. O [guia de conexão](mcp/README.md#conectar-ao-cliente-de-ia) inclui a configuração JSON pronta para adaptar.
+
+Experimente pedir: **“Crie um addon `acme_boas_vindas` com página pública e mensagem configurável, seguindo os contratos, o sistema de idiomas e os testes do MVO Panel.”** O MCP prepara contexto e arquivos em memória; seu assistente implementa o pedido e valida no ambiente autorizado. Leia o [fluxo de desenvolvimento com IA](docs/ai-development.md).
+
+## Antes de começar
+
+- Uma instalação de desenvolvimento ou homologação do **MVO Panel**, com banco configurado.
+- PHP **8.2 ou superior**, compatível com a versão exigida pela sua instalação.
+- Extensão **cURL** para o exemplo de servidor.
+- Acesso administrativo para ativar e configurar os módulos.
+
+As classes `App\…`, os DTOs, o gerenciador de módulos, os eventos e os helpers de localização são fornecidos pelo painel. Este repositório contém extensões e testes; ele não é uma instalação independente do MVO Panel.
+
+## Comece pelo addon
+
+**1. Clone este repositório fora da pasta pública do seu site.**
+
+```bash
+git clone https://github.com/mmhospedagem/MVO-Panel-Examples.git
+cd MVO-Panel-Examples
+```
+
+**2. Copie somente o addon para sua instalação.** No PowerShell, ajuste `$panel`:
+
+```powershell
+$panel = 'C:/xampp/htdocs/mvo-panel'
+$destination = Join-Path $panel 'modules/addons/example_hello'
+if (Test-Path -LiteralPath $destination) {
+    throw 'O destino já existe. Preserve seu código antes de instalar.'
+}
+Copy-Item -LiteralPath './modules/addons/example_hello' -Destination $destination -Recurse
+```
+
+Em Linux/macOS, na raiz deste repositório:
+
+```bash
+panel=/caminho/da/instalacao/mvo-panel
+test ! -e "$panel/modules/addons/example_hello" && \
+  cp -R modules/addons/example_hello "$panel/modules/addons/example_hello"
+```
+
+**3. Ative e configure.** Abra `/admin/modules?type=addon`, localize **Exemplo: Olá MVO**, ative e salve o campo **Mensagem pública**.
+
+**4. Abra `/exemplo-ola-mvo` no endereço da sua instalação.** A página deve mostrar a mensagem salva. Sem mensagem configurada, o addon usa o texto localizável `Olá, MVO!`.
+
+**5. Atualize o inventário de idiomas**, na raiz do painel:
+
+```bash
+php bin/localization-catalogue.php
+php bin/localization-catalogue.php --check
+```
+
+Os textos de interface ficam editáveis em `/admin/settings/localization`, inclusive em português. O conteúdo do campo **Mensagem pública** continua sendo editado na configuração do addon.
+
+> Para instalar o servidor ou um hook, siga os guias próprios. Copiar o repositório inteiro para o painel não é necessário.
+
+## Como uma extensão se encaixa no painel
+
+```text
+Manifesto module.php
+       │
+       ▼
+Gerenciador do MVO Panel
+       │
+       ├── AddonModuleInterface ───────► páginas e configurações
+       └── ProvisioningProviderInterface ─► operações no provedor
+
+Arquivo hooks/*.php
+       │
+       ▼
+Registrador(EventService) ──► listener ──► evento ou filtro
+```
+
+Um módulo recebe os dados por `ModuleContext` e devolve resultados por `ModuleResult`. Os IDs de pasta, manifesto e metadados precisam coincidir. O [guia de arquitetura](docs/architecture.md) explica os contratos e os pontos de adaptação.
+
+## Estrutura
+
+```text
+modules/
+├── addons/example_hello/
+│   ├── module.php
+│   ├── HelloAddon.php
+│   └── templates/site/hello.tpl
+└── servers/example_server/
+    ├── module.php
+    └── ExampleServer.php
+hooks/
+├── 10-invoice-paid.php
+├── 20-email-variables.php
+└── 30-service-lifecycle.php
+docs/                     # Arquitetura e execução dos testes
+tests/                    # Testes de integração e API temporária
+resources/lang/            # Inventário somente dos textos destes exemplos
+mcp/                       # Servidor MCP por stdio e instruções de conexão
+scripts/                   # Geração e verificação dos documentos para IA
+llms.txt                   # Índice para assistentes de programação
+llms-full.txt              # Guias e exemplos completos
+.github/workflows/         # PHP, testes MCP e verificação dos documentos
+```
+
+## Testar antes de adaptar
+
+Os testes usam os contratos reais da sua instalação local e uma API em `127.0.0.1`, iniciada automaticamente em uma porta livre. O banco é acessado em transações com rollback; o logger dos exemplos usa um diretório temporário.
+
+```powershell
+$env:MVO_PANEL_PATH = 'C:/xampp/htdocs/mvo-panel'
+php "$env:MVO_PANEL_PATH/vendor/bin/phpunit" -c phpunit.xml --no-progress
+```
+
+Não é preciso copiar os módulos para executar essa suíte. Consulte [requisitos, comandos e limitações](docs/testing.md). Os testes PHP de integração exigem uma instalação local e não recebem código ou credenciais do painel pelo CI público.
+
+Para validar o MCP e os documentos de IA, com Node.js 22+:
+
+```bash
+npm ci
+npm run lint
+npm run docs:check
+npm test
+```
+
+Ao alterar guias ou exemplos, execute `npm run docs:build` e versione `llms.txt` e `llms-full.txt`. O GitHub Actions verifica os documentos e o protocolo MCP em Node 22/24, além do lint PHP 8.2/8.3/8.4.
+
+## Faça o exemplo virar sua extensão
+
+1. Troque o ID da pasta, o ID do manifesto e o ID dos metadados em conjunto.
+2. Adote um namespace próprio e atualize a classe de entrada e os caminhos de templates.
+3. Defina suas configurações e valide os dados antes de executar operações.
+4. No servidor, adapte o protocolo HTTP para a API documentada do seu provedor e confirme a identidade do recurso retornado.
+5. Mantenha rótulos e mensagens em `ui_text()`, escape HTML com `e()` ou `|escape` e atualize o catálogo do painel.
+6. Execute os testes, faça uma requisição real à instalação local e consulte os logs.
+
+Tokens ficam na configuração de servidor, nunca no código, no produto ou nos logs. Operações remotas precisam de uma estratégia de idempotência definida com o provedor. O campo `external_reference` deste exemplo demonstra a correlação; ele não cria uma garantia de idempotência para qualquer API.
+
+## Contribuir
+
+Ideias, exemplos menores e melhorias na documentação são bem-vindos. Leia [CONTRIBUTING.md](CONTRIBUTING.md) e abra uma [issue](https://github.com/mmhospedagem/MVO-Panel-Examples/issues) ou um pull request com um exemplo reproduzível, usando apenas dados fictícios.
+
+## Licença
+
+Os **arquivos deste repositório** são disponibilizados sob a [licença MIT](LICENSE). O MVO Panel, suas marcas e sua distribuição seguem seus próprios termos. Esta licença não concede acesso nem direitos sobre o código proprietário do painel.
+
+---
+
+# Desenvolver personalizações com IA
+
+Fonte: https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/docs/ai-development.md
+
+# Desenvolver personalizações com IA
+
+Este guia serve como contexto para assistentes de programação. O objetivo é produzir extensões compatíveis com os exemplos públicos e validar o resultado no MVO Panel instalado pelo desenvolvedor.
+
+## Escolha como fornecer o contexto
+
+- **Índice:** entregue à IA o [llms.txt](https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/llms.txt), com links diretos para as fontes relevantes.
+- **Contexto completo:** use [llms-full.txt](https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/llms-full.txt), com guias e código reunidos.
+- **Ferramentas:** conecte o [servidor MCP](../mcp/README.md) ao seu cliente de IA. Ele oferece documentação, exemplos e geração de arquivos-base.
+
+Os arquivos `llms` são convenções para facilitar a leitura. Eles não executam código nem garantem que um serviço de IA irá descobri-los automaticamente. O MCP oferece conteúdo ao cliente; o modelo de IA e a edição dos arquivos pertencem ao cliente escolhido.
+
+## Fluxo de trabalho para o assistente
+
+1. Entenda o pedido e examine o ambiente autorizado. Identifique versão do painel, diretório de instalação, PHP e endereço local. Solicite somente as informações que faltarem.
+2. Leia a [referência dos contratos](api-reference.md) e o exemplo da categoria: addon para páginas/configuração; server para provisionamento; hook para eventos/filtros.
+3. Escolha um ID e namespace próprios. Preserve código existente e verifique colisões antes de gravar arquivos. No MCP, `scaffold_extension` prepara arquivos em memória para revisão.
+4. Adapte a lógica ao comportamento pedido. No server, consulte a documentação real do provedor: o contrato HTTP do exemplo é didático.
+5. Use os contratos, DTOs e helpers fornecidos pelo painel. Valide dados de entrada e confirme respostas externas antes de declarar sucesso.
+6. Aplique localização, escapes e controle de acesso. Documente instalação, configuração e remoção.
+7. Execute lint, testes e requisições reais ao ambiente local. Confira HTTP, conteúdo da resposta e logs. Corrija e repita quando houver falha.
+8. Informe arquivos alterados, validações executadas e limites que continuem pendentes. Declare como testado somente o comportamento observado.
+
+## Regras para o código gerado
+
+### Contratos
+
+- PHP com `declare(strict_types=1)` e namespace próprio.
+- Manifesto, nome da pasta e `metadata()->id` consistentes.
+- `ModuleContext` separa configuração dos atributos; não suponha que credenciais de servidor estejam no produto.
+- `ModuleResult::success()` e `failure()` representam o resultado confirmado da operação.
+- Não invente tabelas, colunas, rotas, métodos do núcleo ou eventos. Consulte a instalação quando o contrato público não cobrir o caso.
+- O PHP do painel carrega o manifesto e a classe. Não copie implementações do núcleo para a extensão.
+
+### Textos e HTML
+
+- Todo texto novo de interface, inclusive em português, deve passar pelo sistema de idiomas: `ui_text()`, `trans()`, pré-filtro Smarty ou `|ui_text` conforme o ponto de apresentação.
+- Use marcadores nomeados para variáveis e escape HTML com `e()` ou `|escape`.
+- JavaScript de interface usa `globalThis.MvoI18n?.text()` e `escape()` para fragmentos HTML, com fallback quando necessário.
+- Execute o gerador oficial do catálogo e `--check` após instalar ou alterar textos. Teste uma personalização em `/admin/settings/localization` e restaure os valores de teste.
+- Preserve conteúdo cadastrado pela empresa no editor próprio; não envie dados de clientes para tradução automática.
+- IDs, status, eventos, rotas, SQL e valores de protocolo permanecem literais.
+
+### Operações e dados
+
+- Credenciais ficam exclusivamente no servidor, fora de código, prompts, logs e commits.
+- Preserve autenticação, permissões e CSRF. Operações administrativas precisam de autorização no servidor.
+- Hooks registram listeners e mantêm efeitos curtos. Integrações demoradas devem ser enfileiradas e idempotentes.
+- Regras, cálculos, políticas e execução permanecem determinísticos no código. Adicione serviços de IA somente onde a interpretação semântica fizer parte do recurso solicitado.
+- Antes de modificar banco, confirme a estrutura real e avalie a reversibilidade da mudança.
+
+## Exemplo de pedido
+
+```text
+Quero um addon acme_boas_vindas com uma página pública de boas-vindas
+e uma mensagem configurável no painel. Use os contratos dos exemplos.
+Mantenha textos editáveis pelo sistema de idiomas, escape o conteúdo,
+documente a instalação e valide no meu ambiente local antes de concluir.
+```
+
+Com MCP, o assistente pode começar por `read_guide` com `id: ai-guide`, ler `contracts`, usar `get_example` com `kind: addon` e chamar `scaffold_extension` com `kind: addon` e `id: acme_boas_vindas`. A saída contém os arquivos a revisar e aplicar no ambiente autorizado.
+
+## Manutenção do contexto
+
+Depois de atualizar os guias ou exemplos, execute na raiz deste repositório:
+
+```bash
+npm run docs:build
+npm run docs:check
+```
+
+Versione os dois arquivos gerados. O CI verifica se correspondem às fontes. O catálogo MCP lê uma lista explícita de arquivos públicos do checkout; alterações nas fontes ficam disponíveis ao reiniciar o servidor.
+
+---
+
+# Referência dos contratos de extensão
+
+Fonte: https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/docs/api-reference.md
+
+# Referência dos contratos de extensão
+
+Referência da superfície demonstrada pelos exemplos, validada com MVO Panel 1.0.27. Consulte a sua instalação ao usar capacidades adicionais. As classes abaixo são fornecidas pelo painel; este documento não distribui o núcleo.
+
+## Manifesto
+
+`module.php` retorna um array PHP com três chaves:
+
+| Chave | Valor |
+| --- | --- |
+| `id` | Nome do módulo, consistente com a pasta e os metadados. |
+| `type` | `addon` ou `server`, no singular nos exemplos. |
+| `entry` | Classe de entrada, preferencialmente como `MinhaClasse::class`. |
+
+O gerenciador procura a classe em um arquivo com o mesmo nome, na pasta do manifesto, quando ela ainda não foi carregada. O namespace pode ser próprio. Use IDs com letras minúsculas, números e underscores entre palavras para novos projetos. O MCP adota esse padrão para gerar nomes de classes PHP válidos.
+
+## ModuleInterface
+
+`App\Modules\Contracts\ModuleInterface` define:
+
+| Método | Retorno |
+| --- | --- |
+| `metadata()` | `ModuleMetadata` |
+| `settings()` | `array` de definições de campos |
+| `install()` | `ModuleResult` |
+| `uninstall()` | `ModuleResult` |
+| `upgrade(string $fromVersion)` | `ModuleResult` |
+
+Os exemplos retornam sucesso no ciclo básico porque não precisam criar estruturas próprias. Uma extensão com persistência deve implementar e documentar seu ciclo e sua política de dados.
+
+## DTOs
+
+Todos ficam em `App\Modules\DTO`.
+
+| Tipo | Superfície usada |
+| --- | --- |
+| `ModuleMetadata` | Construtor `(string $id, string $name, string $version, string $type, string $author = 'MVO', string $description = '')`. |
+| `ModuleContext` | Construtor `(array $configuration = [], array $attributes = [])`; propriedades de leitura `configuration` e `attributes`; `get(string $key, mixed $default = null): mixed`. |
+| `ModuleResult` | Propriedades `successful`, `message`, `data`; fábricas `success(string $message = '', array $data = [])` e `failure(string $message, array $data = [])`. |
+
+`get()` lê um atributo de primeiro nível; não interpreta uma string pontuada como caminho aninhado. `successful` é a propriedade do objeto; não confunda com uma chave `success` de uma resposta serializada.
+
+## Addons e páginas
+
+`AddonModuleInterface` estende `ModuleInterface` com:
+
+- `renderAdmin(ModuleContext $context): string`
+- `renderClient(ModuleContext $context): string|array`
+
+O array do exemplo de cliente usa `pagetitle`, `requirelogin` e `output`. HTML preparado deve ser escapado no ponto de apresentação.
+
+`ProvidesCustomPages` declara `customPages(): array` e `handleCustomPage(string $page, ModuleContext $context): array|Response`, com `Response` em `App\Core`.
+
+Cada página do exemplo tem `name`, `path`, `methods`, `area`, `title`, `require_login` e `template`. A área pública usa `site`. O template fica dentro da pasta do addon. O handler retorna os dados, e o painel renderiza o template com seu layout e recursos de localização. A página é registrada apenas quando o addon está ativo.
+
+## Servidores
+
+`ProvisioningProviderInterface` estende `ModuleInterface`. Cada método abaixo recebe `ModuleContext` e retorna `ModuleResult`:
+
+- `testConnection`
+- `createService`
+- `suspendService`
+- `resumeService`
+- `terminateService`
+- `changePackage`
+- `changePassword`
+
+No exemplo, URL e token vêm de `get('server')['config']`; plano vem de `get('module_config')['plan']`; o ID vem de `get('service_id')`; a nova senha vem de `get('password')`. O fallback `configuration` permite chamadas diretas do exemplo quando não há configuração de servidor nos atributos.
+
+As opções da classe usam campos `friendly_name` e `type`; `secret` identifica o campo de token. Veja o [protocolo didático](../modules/servers/example_server/README.md) para os payloads e confirmações esperadas. Um provedor comercial tem seu próprio protocolo e precisa de adaptação.
+
+## Hooks e EventService
+
+Cada `hooks/*.php` retorna uma função de registro que recebe `App\Services\EventService`.
+
+| Método do serviço | Uso |
+| --- | --- |
+| `listen(string $event, callable $listener, int $priority = 0)` | Registra listener para uma classe de evento. |
+| `listenAction(string $name, callable $listener, int $priority = 0)` | Registra listener/filtro por nome de ação. |
+| `dispatch(object $event)` | Dispara um evento tipado. |
+| `runAction(string $name, array $vars = []): array` | Executa uma ação e reúne os retornos dos listeners. |
+
+Eventos usados, em `App\Events`:
+
+- `InvoicePaid`: `invoice` é um objeto; `meta` é um array.
+- `ServiceChanged`: `service` é um objeto; `action` é string; `context` é array. O hook seleciona `activated`, `suspended`, `resumed` e `terminated`.
+- A ação `EmailPreSend` recebe `template` e `data`. O exemplo seleciona `InvoiceCreated`, lê `data.invoice` como objeto ou array e retorna variáveis adicionais.
+
+Não replique a operação que originou o evento. Os hooks de log usam `App\Core\Logger::info($message, $context, 'hooks')` e somente identificadores para diagnóstico.
+
+## Limite da validação MCP
+
+`validate_manifest` verifica estrutura JSON, padrão de classe, tipo e correspondência opcional com a pasta. Ele não carrega PHP, não confirma interfaces nem substitui a descoberta e os testes no painel. O MCP entrega arquivos-base; a execução PHP continua no ambiente do desenvolvedor.
+
+---
+
+# Arquitetura e localização
+
+Fonte: https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/docs/architecture.md
+
+# Contratos e pontos de extensão
+
+## Manifesto e descoberta
+
+Um módulo fica em `modules/<categoria>/<id>/`. O arquivo `module.php` retorna `id`, `type` e `entry`. Os tipos usados aqui são `addon` e `server`; as pastas são `addons` e `servers`.
+
+A classe implementa o contrato do painel e fornece `metadata()`, `settings()`, `install()`, `uninstall()` e `upgrade()`. Mantenha os IDs do manifesto, da pasta e dos metadados iguais. Neste formato, o arquivo da classe tem o mesmo nome da classe de entrada.
+
+## Dados de entrada e saída
+
+`ModuleContext` separa `configuration` dos atributos disponíveis por `get()`. Campos de servidor, produto e serviço têm origens diferentes; confira o [exemplo de servidor](../modules/servers/example_server/README.md).
+
+`ModuleResult` possui `successful`, `message` e `data`. Use as fábricas `success()` e `failure()`. Valide a resposta externa antes de declarar sucesso; o status HTTP sozinho não confirma que o recurso correto foi modificado.
+
+## Páginas e permissões
+
+O addon implementa `ProvidesCustomPages`, declara a rota em `customPages()` e prepara seus dados em `handleCustomPage()`. A página de boas-vindas é pública de propósito. A área genérica do cliente exige login. Em novas páginas, aplique autenticação, autorização, validação de entrada e proteção CSRF quando houver escrita.
+
+## Localização
+
+Use `ui_text('Texto de origem')` para textos da interface. Para variáveis, use marcadores, como `ui_text('A API recusou a operação (HTTP :status).', ['status' => $http])`. O escape ocorre ao apresentar HTML.
+
+O template usa dados já preparados e `|escape`; textos literais em novos templates devem passar pelo pré-filtro do painel ou por `|ui_text`/`{trans}`. JavaScript novo deve consumir `globalThis.MvoI18n?.text()` e escapar fragmentos HTML.
+
+Depois de instalar ou modificar os exemplos, execute o gerador oficial de catálogo no painel. `resources/lang/ui-source.json` deste repositório contém somente o inventário dos exemplos: não substitua o catálogo inteiro da instalação por esse arquivo. O gerador descobre os PHP copiados para `modules/`.
+
+IDs, nomes de eventos, status persistidos, rotas, cabeçalhos e valores de protocolo não são traduzidos. Conteúdo criado pela empresa mantém seu editor próprio. A mensagem configurável do addon exemplifica essa distinção.
+
+## Distribuição
+
+Distribua somente os arquivos da sua extensão, sua documentação e as dependências necessárias. Não inclua `.env`, banco, uploads, sessões, caches, logs, cópias da instalação ou o código proprietário do painel. Este repositório nasce com histórico próprio e não depende do histórico do produto.
+
+---
+
+# Testar e validar
+
+Fonte: https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/docs/testing.md
+
+# Executar e validar os exemplos
+
+## Requisitos
+
+Use uma instalação local de desenvolvimento/homologação, com banco acessível, PHP compatível, cURL e PHPUnit 11 disponível. No checkout de desenvolvimento do painel, o executável normalmente fica em `vendor/bin/phpunit`. Os testes precisam de `proc_open()` e permissão para abrir um servidor em loopback.
+
+## Sintaxe
+
+Na raiz deste repositório, em PowerShell:
+
+```powershell
+Get-ChildItem modules,hooks,tests -Recurse -Filter '*.php' | ForEach-Object {
+    php -l $_.FullName
+    if ($LASTEXITCODE -ne 0) { throw 'Falha no lint PHP' }
+}
+```
+
+Em Linux/macOS:
+
+```bash
+find modules hooks tests -name '*.php' -print0 | xargs -0 -n 1 php -l
+```
+
+## Integração com os contratos reais
+
+PowerShell:
+
+```powershell
+$env:MVO_PANEL_PATH = 'C:/xampp/htdocs/mvo-panel'
+php "$env:MVO_PANEL_PATH/vendor/bin/phpunit" -c phpunit.xml --no-progress
+```
+
+Linux/macOS:
+
+```bash
+export MVO_PANEL_PATH=/caminho/da/instalacao/mvo-panel
+php "$MVO_PANEL_PATH/vendor/bin/phpunit" -c phpunit.xml --no-progress
+```
+
+O bootstrap carrega a instalação apontada e suas configurações. **Não aponte para produção.** As classes dos exemplos são carregadas pela descoberta de manifestos com um caminho de módulos temporariamente configurado; não é necessário instalá-las para rodar essa suíte.
+
+| Área | Comportamentos verificados |
+| --- | --- |
+| Addon | Descoberta, ciclo básico, página declarada, página desconhecida e HTML escapado. |
+| Idiomas | Personalização em `pt_BR` aplicada ao texto padrão, preservando conteúdo cadastrado pela empresa. |
+| Server | Conexão e ciclo completo por HTTP real, repetição de criação e preservação da identidade remota. |
+| Falhas | Entradas inválidas, autenticação, redirect, HTTP 503, JSON inválido, recusa e resposta de outro recurso. |
+| Hooks | Carregamento, eventos tipados, filtro de email com array/objeto e ausência de dados. |
+
+Cada teste abre uma transação de banco e faz rollback. O caminho dos logs é trocado por uma pasta temporária. A API de teste recebe token aleatório, usa uma porta livre e estado temporário, e seu processo é encerrado no final. HTTP 503 é provocado somente em um caso negativo da fixture; o teste exige que o módulo retorne falha.
+
+## Verificação manual da instalação
+
+Depois de copiar o addon, confirme no endereço real da sua instalação:
+
+1. Ativo e configurado: GET `/exemplo-ola-mvo` retorna 200 e mostra a mensagem salva.
+2. Mensagem com HTML: o conteúdo aparece como texto, sem executar tags.
+3. Sem mensagem configurada: o texto padrão aparece.
+4. Personalização em `/admin/settings/localization`: salve um texto diferente em português e confira a página. Restaure o valor de teste.
+5. Inativo: a rota retorna 404. Reativado: a configuração continua disponível.
+6. Logs da aplicação e do servidor web: nenhum erro novo relacionado aos exemplos.
+
+Use `curl` para conferir o HTTP, substituindo o endereço pelo configurado na sua instalação:
+
+```bash
+curl -sS -o /tmp/mvo-example.html -w '%{http_code}\n' http://mvo.test/exemplo-ola-mvo
+```
+
+Execute também, na raiz do painel:
+
+```bash
+php bin/localization-catalogue.php
+php bin/localization-catalogue.php --check
+```
+
+## CI público e limites
+
+O workflow `PHP syntax` executa lint em PHP 8.2, 8.3 e 8.4. O workflow `MCP and AI docs` executa a validação JavaScript, a atualização dos arquivos `llms` e os testes MCP em Node 22 e 24. Esses testes iniciam o servidor por stdio, fazem descoberta de ferramentas, leem recursos, chamam as ferramentas e validam o prompt. O PHP gerado pelo scaffold também passa por lint.
+
+Na raiz do repositório, com Node 22+:
+
+```bash
+npm ci
+npm run lint
+npm run docs:check
+npm test
+```
+
+Depois de alterar uma fonte dos documentos de IA, execute `npm run docs:build`, confira o diff e versione os arquivos gerados. A verificação de atualização é determinística e roda no CI.
+
+Os workflows não executam a integração PHP com o painel, pois ele e seu ambiente não fazem parte deste repositório público. Não forneça credenciais de produção ao workflow.
+
+Os testes não certificam uma API comercial, concorrência entre requisições ou a política de permissões de uma extensão futura. Ao adaptar, acrescente os cenários do seu provedor e teste a aplicação por HTTP.
+
+---
+
+# Instalar e usar o servidor MCP
+
+Fonte: https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/mcp/README.md
+
+# MCP · Desenvolvimento de personalizações
+
+Servidor local de documentação e exemplos para clientes de IA compatíveis com MCP por **stdio**. Usa o SDK oficial `@modelcontextprotocol/server` v2 e funciona sem acesso ao painel, banco, credenciais ou provedor de IA.
+
+## Instalar
+
+Instale Node.js **22 ou superior** e npm. Na raiz do checkout público:
+
+```bash
+git clone https://github.com/mmhospedagem/MVO-Panel-Examples.git
+cd MVO-Panel-Examples
+npm ci
+```
+
+Se você já clonou, faça `git pull --ff-only` e `npm ci`. O lockfile fixa as dependências. O pacote é usado pelo checkout Git; não há publicação deste projeto no npm.
+
+## Conectar ao cliente de IA
+
+Em um cliente com configuração `mcpServers`, mescle esta entrada à configuração existente, ajustando o caminho absoluto:
+
+```json
+{
+  "mcpServers": {
+    "mvo-panel": {
+      "command": "node",
+      "args": ["/caminho/absoluto/MVO-Panel-Examples/mcp/server.mjs"]
+    }
+  }
+}
+```
+
+No Windows, use por exemplo `C:/projetos/MVO-Panel-Examples/mcp/server.mjs`. Se o cliente não localizar Node no PATH, informe o caminho absoluto do executável em `command`. O servidor resolve seus arquivos pela localização do próprio script, portanto o diretório de trabalho do cliente pode ser diferente.
+
+Para clientes com outra interface de configuração, escolha transporte **stdio**, comando **node** e o caminho absoluto de `mcp/server.mjs` como argumento. Reinicie ou reconecte o cliente após salvar.
+
+Use o comando `node` diretamente na configuração: banners de `npm run` podem interferir no canal JSON-RPC. Para iniciar pelo terminal, `npm run mcp` também está disponível; o processo aguarda mensagens do cliente e não abre uma página web. Esta edição oferece um processo local, sem URL de servidor remoto hospedado.
+
+## Ferramentas
+
+| Ferramenta | Entrada | Resultado |
+| --- | --- | --- |
+| `search_docs` | `query`, `limit` opcional de 1 a 10 | Busca textual em guias e exemplos; trechos com linha, URI e URL de origem. |
+| `read_guide` | `id`, obtido na busca ou recursos | Fonte pública completa. |
+| `get_example` | `kind`: `addon`, `server` ou `hook`; `hook` opcional | Arquivos originais de referência. |
+| `scaffold_extension` | `kind`, `id` e `hook` opcional | Arquivos-base com nomes e caminhos adaptados, em memória. |
+| `validate_manifest` | `manifest` como objeto JSON; `directory_id` opcional | Diagnóstico estrutural de um manifesto addon/server. |
+
+Os valores de `hook` são `invoice-paid`, `email-variables` e `service-lifecycle`. O padrão é `invoice-paid`. Na geração, `hook` só se aplica a `kind: hook`. IDs novos têm de 3 a 64 caracteres, começam com letra minúscula e aceitam números e underscores entre palavras, como `acme_boas_vindas`.
+
+Exemplo de argumentos para `scaffold_extension`:
+
+```json
+{ "kind": "addon", "id": "acme_boas_vindas" }
+```
+
+Ele retorna manifesto, classe e template, com namespace próprio, paths ajustados e rota `/custom-acme-boas-vindas`. A IA pode revisar e aplicar esses arquivos usando as ferramentas de edição do cliente. A geração prepara uma base: o comportamento específico do pedido ainda precisa ser implementado e validado.
+
+Exemplo para validar o manifesto gerado:
+
+```json
+{
+  "manifest": {
+    "id": "acme_boas_vindas",
+    "type": "addon",
+    "entry": "MvoCustom\\AcmeBoasVindas\\AcmeBoasVindasAddon"
+  },
+  "directory_id": "acme_boas_vindas"
+}
+```
+
+O validador não executa o PHP. Use o nome resolvido da classe como string JSON, sem `::class`.
+
+## Recursos e prompt
+
+`resources/list` expõe as fontes em URIs `mvo://docs/<id>`. Comece por `mvo://docs/ai-guide` e `mvo://docs/contracts`. Os arquivos gerados estão disponíveis como `mvo://docs/llms-index` e `mvo://docs/llms-full`.
+
+O prompt **`develop_customization`** recebe `kind` e `goal` e organiza o pedido com o guia de desenvolvimento e suas validações. O cliente decide como apresentar e executar o prompt.
+
+## Escopo de acesso
+
+As ferramentas leem uma lista explícita de documentação e exemplos públicos do checkout. A geração retorna texto, sem gravar arquivos. Nenhuma ferramenta recebe caminhos de leitura, executa shell/PHP, acessa banco, instala extensões ou publica mudanças. Não é necessário definir `MVO_PANEL_PATH` para usar o MCP.
+
+Metadados, descrições e o prompt são contratos de desenvolvimento para agentes. Eles não acrescentam textos à interface web do painel. O código PHP gerado preserva `ui_text()` e escapes; após instalar uma personalização, o desenvolvedor gera o catálogo de idiomas normalmente.
+
+## Verificar e diagnosticar
+
+Na raiz do repositório:
+
+```bash
+npm run lint
+npm run docs:check
+npm test
+```
+
+Os testes iniciam o servidor como processo filho e usam o protocolo MCP real, incluindo descoberta, leitura, ferramentas, validação de argumentos e prompt. Também verificam que a geração de nomes não altera os exemplos originais.
+
+Se o cliente não conectar, confira Node 22+, `npm ci`, caminho absoluto e a saída de erro do processo. O stdout é reservado ao protocolo; mensagens de diagnóstico pertencem ao stderr. Para carregar documentação atualizada, faça pull, instale pelo lockfile e reconecte.
+
+Referências de implementação: [SDK oficial e ferramentas](https://ts.sdk.modelcontextprotocol.io/v2/servers/tools), [transporte stdio](https://ts.sdk.modelcontextprotocol.io/v2/serving/stdio) e [servidores MCP](https://modelcontextprotocol.io/docs/2026-07-28/develop/build-server).
+
+---
+
+# Guia do addon
+
+Fonte: https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/modules/addons/example_hello/README.md
+
+# Addon · Olá MVO
+
+Um exemplo completo de `AddonModuleInterface` com `ProvidesCustomPages`.
+
+| Arquivo | Responsabilidade |
+| --- | --- |
+| `module.php` | Declara ID, tipo e classe de entrada. |
+| `HelloAddon.php` | Metadados, configuração, ciclo de instalação e renderização. |
+| `templates/site/hello.tpl` | Herda o layout público e escapa os dados exibidos. |
+
+## Instalação e uso
+
+Copie esta pasta para `modules/addons/example_hello/` na instalação do painel. Ative em `/admin/modules?type=addon`, salve **Mensagem pública** e visite `/exemplo-ola-mvo`. Veja os comandos de cópia no [README principal](../../../README.md#comece-pelo-addon).
+
+`renderAdmin()` mostra a mensagem na área administrativa. `renderClient()` retorna título, HTML escapado e `requirelogin => true`. `customPages()` declara a página pública GET, e `handleCustomPage()` devolve seus dados. Uma página desconhecida gera `NotFoundException`.
+
+## Textos e conteúdo
+
+Rótulos, título, ajuda e mensagem padrão passam por `ui_text()`. Depois da cópia, execute `php bin/localization-catalogue.php` e `php bin/localization-catalogue.php --check` na raiz do painel. Personalize em `/admin/settings/localization`.
+
+O campo `message` contém conteúdo cadastrado pela empresa: ele não passa pela tradução automática nem pelo catálogo. Os métodos de renderização usam `e()`, e o template usa `|escape`.
+
+## Adaptação e remoção
+
+Ao renomear, atualize a pasta, o manifesto, os metadados, o namespace/classe e o caminho do template. Escolha uma rota livre. Se uma nova página precisar de autenticação, declare a área e os requisitos adequados e mantenha a autorização no servidor.
+
+Desative pelo painel antes de remover a pasta. A página pública deve responder 404 quando o addon estiver inativo. A desativação preserva sua configuração; não confunda isso com uma política de exclusão dos dados de uma extensão própria. Os métodos de ciclo deste exemplo não criam nem removem tabelas.
+
+---
+
+# Guia do módulo server
+
+Fonte: https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/modules/servers/example_server/README.md
+
+# Server · Provedor didático
+
+Implementa `ProvisioningProviderInterface` usando POST JSON com autenticação Bearer. É uma referência para a sua integração; a API abaixo é didática.
+
+## Instalação
+
+Copie esta pasta para `modules/servers/example_server/`. Preserve destinos existentes. Em `/admin/servers`, cadastre um servidor com o módulo **Exemplo: servidor didático**. Informe `api_url` e `api_token` na configuração do servidor. Configure o produto com o mesmo módulo, o servidor associado e `plan` nas opções do produto.
+
+Execute o inventário de idiomas do painel após copiar. Aplique o mesmo cuidado com sintaxe, testes e logs descrito no [guia de testes](../../../docs/testing.md).
+
+## Contexto recebido
+
+| Dado | Origem no `ModuleContext` |
+| --- | --- |
+| URL e token | `$context->get('server')['config']`; `configuration` é fallback para chamadas diretas. |
+| Plano | `$context->get('module_config')['plan']` |
+| ID local | `$context->get('service_id')`, inteiro positivo |
+| Nova senha | `$context->get('password')`, mínimo de 12 bytes no exemplo |
+
+`api_token` usa o tipo de campo `secret`. Não coloque credenciais em `module_config`. O servidor deriva `external_reference` como `mvo-service-<service_id>` e exige que a resposta confirme essa mesma referência.
+
+## Protocolo da API didática
+
+Todas as operações enviam `Content-Type: application/json`, `Accept: application/json` e `Authorization: Bearer <token>`. O endpoint é a própria `api_url` configurada.
+
+```json
+{
+  "operation": "create",
+  "payload": {
+    "external_reference": "mvo-service-42",
+    "plan": "starter"
+  }
+}
+```
+
+Resposta de criação:
+
+```json
+{
+  "ok": true,
+  "data": {
+    "remote_id": "demo-1",
+    "external_reference": "mvo-service-42",
+    "status": "active"
+  }
+}
+```
+
+| Método PHP | `operation` | Confirmação esperada em `data` |
+| --- | --- | --- |
+| `testConnection` | `ping` | `connected: true` |
+| `createService` | `create` | `status: active` |
+| `suspendService` | `suspend` | `status: suspended` |
+| `resumeService` | `resume` | `status: active` |
+| `terminateService` | `terminate` | `status: terminated` |
+| `changePackage` | `package` | `plan` igual ao plano enviado |
+| `changePassword` | `password` | `password_changed: true` |
+
+Toda operação de serviço exige `remote_id` não vazio e `external_reference` correspondente. Criação e troca de plano incluem `plan`; troca de senha inclui `password`. O `ping` envia payload vazio. Falhas retornam `ModuleResult::failure()` com mensagem localizável; sucesso de serviço devolve somente os identificadores confirmados.
+
+## Comportamento HTTP
+
+- HTTPS é obrigatório fora do endereço literal `127.0.0.1`. HTTP em loopback serve aos testes locais.
+- TLS é verificado; redirecionamentos não são seguidos.
+- Timeout de conexão: 5 segundos. Timeout total: 15 segundos.
+- HTTP fora de 2xx, JSON inválido, `ok` diferente de `true` ou recurso divergente são falhas.
+- Não há repetição automática de operações. Em timeout, consulte o estado remoto antes de tentar novamente.
+
+## Testar e adaptar
+
+A suíte sobe `tests/fixtures/provider.php` automaticamente, escolhe uma porta livre, cria um token aleatório e remove processo, estado e logs temporários no final. **Não instale essa fixture como endpoint público.**
+
+Antes de integrar um provedor real, adapte endpoint, autenticação, payloads e validação das respostas. Defina idempotência, conciliação de operações incertas e armazenamento da identidade remota. A API temporária reutiliza a referência para demonstrar repetição de criação sem duplicação; esse comportamento precisa ser implementado pelo provedor real.
+
+---
+
+# Guia de hooks
+
+Fonte: https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/hooks/README.md
+
+# Hooks · Eventos e filtros
+
+Cada arquivo retorna um `callable` que recebe `EventService`. O `HookLoader` registra os listeners no bootstrap; o evento os executa depois. Não execute a integração no momento do `require`.
+
+## Instalação
+
+Copie apenas os arquivos PHP desejados para a pasta `hooks/` da instalação, preservando nomes existentes. Eles são independentes dos módulos de exemplo. Os prefixos numéricos tornam a ordem de carregamento previsível; o argumento de prioridade pertence ao dispatcher do painel.
+
+O carregamento é automático no próximo bootstrap. Para remover um exemplo, retire seu arquivo da pasta de hooks. Em processos persistentes, reinicie o worker conforme o procedimento da sua instalação.
+
+## Exemplos
+
+| Arquivo | Evento | Efeito |
+| --- | --- | --- |
+| `10-invoice-paid.php` | Classe `InvoicePaid` | Escreve o ID da fatura no canal `hooks`. |
+| `20-email-variables.php` | Ação `EmailPreSend` | Para `InvoiceCreated`, acrescenta `example_mvo.reference`, como `FAT-42`. |
+| `30-service-lifecycle.php` | Classe `ServiceChanged` | Registra ID e ação para `activated`, `suspended`, `resumed` e `terminated`. |
+
+Os logs usam mensagens técnicas estáveis e não imprimem dados na interface. Nenhum exemplo envia emails ou altera o estado de uma fatura ou serviço.
+
+Para usar a variável no editor próprio de modelos de email, depois de instalar o filtro:
+
+```smarty
+{$example_mvo.reference|escape}
+```
+
+O template precisa receber uma fatura válida em `data.invoice`. Sem fatura, com ID inválido ou em outro modelo, o filtro retorna um array vazio. O retorno acrescenta variáveis; ele não cancela o envio nem substitui o texto do email.
+
+## Ao criar seu hook
+
+Mantenha o listener curto. Enfileire integrações demoradas e deduplique seus efeitos com uma chave de negócio. Não dispare novamente a mesma operação que gerou o evento. Registre somente os identificadores necessários para diagnóstico e mantenha credenciais fora de logs.
+
+Hooks globais são carregados independentemente do addon. Para distribuir um listener ligado ao estado de um addon, adapte-o para o `hooks.php` da pasta desse addon: o painel carrega esse arquivo somente quando o addon está registrado e ativo. Não instale as duas versões simultaneamente.
+
+Os nomes de eventos, ações, chaves e status são contratos, portanto permanecem literais. Se você acrescentar mensagens de interface, use o sistema de idiomas do painel.
+
+---
+
+# Manifesto do addon
+
+Fonte: https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/modules/addons/example_hello/module.php
+
+~~~~php
+<?php
+declare(strict_types=1);
+
+return [
+    'id' => 'example_hello',
+    'type' => 'addon',
+    'entry' => \MvoExamples\Hello\HelloAddon::class,
+];
+~~~~
+
+---
+
+# Classe do addon
+
+Fonte: https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/modules/addons/example_hello/HelloAddon.php
+
+~~~~php
+<?php
+declare(strict_types=1);
+
+namespace MvoExamples\Hello;
+
+use App\Core\Response;
+use App\Exceptions\NotFoundException;
+use App\Modules\Contracts\AddonModuleInterface;
+use App\Modules\Contracts\ProvidesCustomPages;
+use App\Modules\DTO\{ModuleContext, ModuleMetadata, ModuleResult};
+
+/** Uma página pública, uma configuração e as áreas admin/cliente. */
+final class HelloAddon implements AddonModuleInterface, ProvidesCustomPages
+{
+    public function metadata(): ModuleMetadata
+    {
+        return new ModuleMetadata(
+            'example_hello', ui_text('Exemplo: Olá MVO'), '1.0.0', 'addon',
+            'MVO', ui_text('Addon de exemplo com mensagem configurável e página pública.')
+        );
+    }
+
+    public function settings(): array
+    {
+        return ['message' => [
+            'friendly_name' => ui_text('Mensagem pública'),
+            'type' => 'text',
+            'description' => ui_text('Texto exibido aos visitantes. Não inclua segredos.'),
+        ]];
+    }
+
+    public function install(): ModuleResult { return ModuleResult::success(); }
+    public function uninstall(): ModuleResult { return ModuleResult::success(); }
+    public function upgrade(string $fromVersion): ModuleResult { return ModuleResult::success(); }
+
+    public function renderAdmin(ModuleContext $context): string
+    {
+        return '<p>' . e($this->message($context)) . '</p>';
+    }
+
+    public function renderClient(ModuleContext $context): string|array
+    {
+        return [
+            'pagetitle' => ui_text('Exemplo: Olá MVO'),
+            'requirelogin' => true,
+            'output' => '<p>' . e($this->message($context)) . '</p>',
+        ];
+    }
+
+    public function customPages(): array
+    {
+        return [[
+            'name' => 'hello', 'path' => '/exemplo-ola-mvo', 'methods' => ['GET'],
+            'area' => 'site', 'title' => ui_text('Exemplo: Olá MVO'),
+            'require_login' => false,
+            'template' => 'addons/example_hello/templates/site/hello',
+        ]];
+    }
+
+    public function handleCustomPage(string $page, ModuleContext $context): array|Response
+    {
+        if ($page !== 'hello') {
+            throw new NotFoundException(ui_text('Página de exemplo não encontrada.'));
+        }
+        return ['message' => $this->message($context)];
+    }
+
+    private function message(ModuleContext $context): string
+    {
+        // Conteúdo cadastrado pela empresa mantém seu próprio editor.
+        $message = trim((string) ($context->configuration['message'] ?? ''));
+        return $message !== '' ? $message : ui_text('Olá, MVO!');
+    }
+}
+~~~~
+
+---
+
+# Template público do addon
+
+Fonte: https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/modules/addons/example_hello/templates/site/hello.tpl
+
+~~~~smarty
+{extends file="layout.tpl"}
+{block name="title"}{$page_title|escape}{/block}
+{block name="content"}
+<section>
+    <h1>{$page_title|escape}</h1>
+    <p>{$message|escape}</p>
+</section>
+{/block}
+~~~~
+
+---
+
+# Manifesto do server
+
+Fonte: https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/modules/servers/example_server/module.php
+
+~~~~php
+<?php
+declare(strict_types=1);
+
+return [
+    'id' => 'example_server',
+    'type' => 'server',
+    'entry' => \MvoExamples\Server\ExampleServer::class,
+];
+~~~~
+
+---
+
+# Classe do server
+
+Fonte: https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/modules/servers/example_server/ExampleServer.php
+
+~~~~php
+<?php
+declare(strict_types=1);
+namespace MvoExamples\Server;
+
+use App\Modules\Contracts\ProvisioningProviderInterface;
+use App\Modules\DTO\{ModuleContext, ModuleMetadata, ModuleResult};
+
+final class ExampleServer implements ProvisioningProviderInterface
+{
+    public function metadata(): ModuleMetadata
+    {
+        return new ModuleMetadata('example_server', ui_text('Exemplo: servidor didático'), '1.0.0', 'server', 'MVO');
+    }
+    public function settings(): array
+    {
+        return [
+            'api_url' => ['friendly_name' => ui_text('URL da API didática'), 'type' => 'text'],
+            'api_token' => ['friendly_name' => ui_text('Token da API'), 'type' => 'secret'],
+            'plan' => ['friendly_name' => ui_text('Plano remoto do produto'), 'type' => 'text'],
+        ];
+    }
+    public function install(): ModuleResult { return ModuleResult::success(); }
+    public function uninstall(): ModuleResult { return ModuleResult::success(); }
+    public function upgrade(string $fromVersion): ModuleResult { return ModuleResult::success(); }
+
+    public function testConnection(ModuleContext $context): ModuleResult
+    {
+        return $this->request($context, 'ping', []);
+    }
+    public function createService(ModuleContext $context): ModuleResult { return $this->service($context, 'create'); }
+    public function suspendService(ModuleContext $context): ModuleResult { return $this->service($context, 'suspend'); }
+    public function resumeService(ModuleContext $context): ModuleResult { return $this->service($context, 'resume'); }
+    public function terminateService(ModuleContext $context): ModuleResult { return $this->service($context, 'terminate'); }
+    public function changePackage(ModuleContext $context): ModuleResult { return $this->service($context, 'package'); }
+    public function changePassword(ModuleContext $context): ModuleResult { return $this->service($context, 'password'); }
+
+    private function service(ModuleContext $context, string $operation): ModuleResult
+    {
+        $id = filter_var($context->get('service_id'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if ($id === false) return ModuleResult::failure(ui_text('service_id deve ser um inteiro positivo.'));
+        $payload = ['external_reference' => 'mvo-service-' . $id];
+        if (in_array($operation, ['create', 'package'], true)) {
+            $product = (array) $context->get('module_config', []);
+            $plan = trim((string) ($product['plan'] ?? ''));
+            if ($plan === '') return ModuleResult::failure(ui_text('Informe module_config.plan no produto.'));
+            $payload['plan'] = $plan;
+        }
+        if ($operation === 'password') {
+            $password = (string) $context->get('password', '');
+            if (strlen($password) < 12) return ModuleResult::failure(ui_text('A senha do exemplo deve ter pelo menos 12 caracteres.'));
+            $payload['password'] = $password;
+        }
+        return $this->request($context, $operation, $payload);
+    }
+
+    private function request(ModuleContext $context, string $operation, array $payload): ModuleResult
+    {
+        $server = (array) $context->get('server', []);
+        $config = (array) ($server['config'] ?? $context->configuration);
+        $url = trim((string) ($config['api_url'] ?? ''));
+        $token = trim((string) ($config['api_token'] ?? ''));
+        $parts = parse_url($url);
+        $local = is_array($parts) && ($parts['scheme'] ?? '') === 'http'
+            && ($parts['host'] ?? '') === '127.0.0.1';
+        if (!is_array($parts) || !filter_var($url, FILTER_VALIDATE_URL)
+            || (!$local && ($parts['scheme'] ?? '') !== 'https')
+            || isset($parts['user']) || isset($parts['pass']) || isset($parts['fragment'])
+            || $token === '' || preg_match('/[\r\n]/', $token)) {
+            return ModuleResult::failure(ui_text('Configure uma URL HTTPS e um token no servidor. HTTP somente em 127.0.0.1 para homologação.'));
+        }
+        if (!extension_loaded('curl')) return ModuleResult::failure(ui_text('A extensão cURL é necessária.'));
+        $curl = curl_init($url);
+        try {
+            $body = json_encode(['operation' => $operation, 'payload' => $payload], JSON_THROW_ON_ERROR);
+            curl_setopt_array($curl, [
+                CURLOPT_POST => true, CURLOPT_POSTFIELDS => $body,
+                CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false,
+                CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_TIMEOUT => 15,
+                CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2,
+                CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+                CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Accept: application/json', 'Authorization: Bearer ' . $token],
+            ]);
+            $raw = curl_exec($curl);
+            $http = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+            if ($raw === false) return ModuleResult::failure(ui_text('Falha de comunicação com a API.'));
+            if ($http < 200 || $http >= 300) return ModuleResult::failure(ui_text('A API recusou a operação (HTTP :status).', ['status' => $http]));
+            $response = json_decode($raw, true, 32, JSON_THROW_ON_ERROR);
+            if (!is_array($response) || ($response['ok'] ?? null) !== true || !is_array($response['data'] ?? null)) {
+                return ModuleResult::failure(ui_text('Resposta inválida ou operação recusada pela API.'));
+            }
+            $data = $response['data'];
+            if ($operation === 'ping') {
+                return ($data['connected'] ?? null) === true
+                    ? ModuleResult::success(ui_text('Conexão confirmada.')) : ModuleResult::failure(ui_text('A API não confirmou a conexão.'));
+            }
+            $expected = ['create' => 'active', 'suspend' => 'suspended', 'resume' => 'active', 'terminate' => 'terminated'];
+            if (($data['external_reference'] ?? null) !== $payload['external_reference']
+                || !is_string($data['remote_id'] ?? null) || trim($data['remote_id']) === ''
+                || (isset($expected[$operation]) && ($data['status'] ?? null) !== $expected[$operation])
+                || ($operation === 'package' && ($data['plan'] ?? null) !== $payload['plan'])
+                || ($operation === 'password' && ($data['password_changed'] ?? null) !== true)) {
+                return ModuleResult::failure(ui_text('A API não confirmou a alteração do recurso solicitado.'));
+            }
+            return ModuleResult::success(ui_text('Operação confirmada pela API.'), [
+                'remote_id' => $data['remote_id'], 'external_reference' => $data['external_reference'],
+            ]);
+        } catch (\JsonException) {
+            return ModuleResult::failure(ui_text('JSON inválido na comunicação com a API.'));
+        } finally {
+            curl_close($curl);
+        }
+    }
+}
+~~~~
+
+---
+
+# Hook de fatura paga
+
+Fonte: https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/hooks/10-invoice-paid.php
+
+~~~~php
+<?php
+declare(strict_types=1);
+
+use App\Core\Logger;
+use App\Events\InvoicePaid;
+use App\Services\EventService;
+
+// O loader chama este registrador; o listener roda somente quando há evento.
+return static function (EventService $events): void {
+    $events->listen(InvoicePaid::class, static function (InvoicePaid $event): void {
+        Logger::info('Example: invoice paid.', ['invoice_id' => (int) $event->invoice->id], 'hooks');
+        // Para integrar outro sistema, enfileire uma tarefa idempotente aqui.
+        // Não quite a fatura novamente e não faça chamadas de rede demoradas.
+    }, 10);
+};
+~~~~
+
+---
+
+# Hook de variáveis de email
+
+Fonte: https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/hooks/20-email-variables.php
+
+~~~~php
+<?php
+declare(strict_types=1);
+
+use App\Services\EventService;
+
+return static function (EventService $events): void {
+    $events->listenAction('EmailPreSend', static function (array $vars): array {
+        if (($vars['template'] ?? '') !== 'InvoiceCreated') {
+            return [];
+        }
+        $invoice = $vars['data']['invoice'] ?? null;
+        $id = is_object($invoice) ? ($invoice->id ?? null)
+            : (is_array($invoice) ? ($invoice['id'] ?? null) : null);
+        $id = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        // Retorne apenas variáveis novas; preserve os dados originais do email.
+        return $id !== false ? ['example_mvo' => ['reference' => 'FAT-' . $id]] : [];
+    }, 10);
+};
+~~~~
+
+---
+
+# Hook de ciclo do serviço
+
+Fonte: https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/hooks/30-service-lifecycle.php
+
+~~~~php
+<?php
+declare(strict_types=1);
+
+use App\Core\Logger;
+use App\Events\ServiceChanged;
+use App\Services\EventService;
+
+return static function (EventService $events): void {
+    $events->listen(ServiceChanged::class, static function (ServiceChanged $event): void {
+        if (!in_array($event->action, ['activated', 'suspended', 'resumed', 'terminated'], true)) {
+            return;
+        }
+        Logger::info('Example: service lifecycle.', [
+            'service_id' => (int) $event->service->id,
+            'action' => $event->action,
+        ], 'hooks');
+    }, 10);
+};
+~~~~

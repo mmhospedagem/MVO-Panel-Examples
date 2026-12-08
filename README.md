@@ -10,7 +10,7 @@ Exemplos em PHP para criar páginas, provisionar serviços e reagir aos eventos 
 ![PHP 8.2+](https://img.shields.io/badge/PHP-8.2%2B-777BB4?logo=php&logoColor=white)
 [![MIT](https://img.shields.io/badge/licença-MIT-22c55e)](LICENSE)
 
-[Começar](#comece-pelo-addon) · [Addons](modules/addons/example_hello/README.md) · [Servers](modules/servers/example_server/README.md) · [Hooks](hooks/README.md) · [Testes](docs/testing.md)
+[Usar com IA](#desenvolva-com-ia) · [Começar](#comece-pelo-addon) · [Addons](modules/addons/example_hello/README.md) · [Servers](modules/servers/example_server/README.md) · [Hooks](hooks/README.md) · [MCP](mcp/README.md)
 
 </div>
 
@@ -27,6 +27,20 @@ Exemplos em PHP para criar páginas, provisionar serviços e reagir aos eventos 
 | Acompanhar serviços | [`30-service-lifecycle.php`](hooks/30-service-lifecycle.php) | Listener de `ServiceChanged` com seleção das ações relevantes. |
 
 Os arquivos são pequenos para facilitar a leitura e a adaptação. O servidor usa um **contrato de API didático**: ele não integra automaticamente um provedor comercial. A API temporária dos testes não cria contas, máquinas, cobranças nem envia emails.
+
+## Desenvolva com IA
+
+Forneça o contexto do MVO Panel ao seu assistente antes de pedir uma personalização:
+
+| Opção | Como usar |
+| --- | --- |
+| [llms.txt](https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/llms.txt) | Índice com links diretos para guias, contratos e código de referência. |
+| [llms-full.txt](https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/llms-full.txt) | Documentação e exemplos completos em um arquivo para anexar ou fornecer à IA. |
+| [Servidor MCP](mcp/README.md) | Busca, leitura dos exemplos, geração de arquivos-base e validação estrutural de manifestos no seu cliente de IA. |
+
+O MCP roda localmente com Node.js 22+ e transporte stdio. No checkout deste repositório, execute `npm ci` e configure o cliente para iniciar `node` com o caminho absoluto de `mcp/server.mjs`. O [guia de conexão](mcp/README.md#conectar-ao-cliente-de-ia) inclui a configuração JSON pronta para adaptar.
+
+Experimente pedir: **“Crie um addon `acme_boas_vindas` com página pública e mensagem configurável, seguindo os contratos, o sistema de idiomas e os testes do MVO Panel.”** O MCP prepara contexto e arquivos em memória; seu assistente implementa o pedido e valida no ambiente autorizado. Leia o [fluxo de desenvolvimento com IA](docs/ai-development.md).
 
 ## Antes de começar
 
@@ -117,7 +131,11 @@ hooks/
 docs/                     # Arquitetura e execução dos testes
 tests/                    # Testes de integração e API temporária
 resources/lang/            # Inventário somente dos textos destes exemplos
-.github/workflows/         # Lint de PHP em 8.2, 8.3 e 8.4
+mcp/                       # Servidor MCP por stdio e instruções de conexão
+scripts/                   # Geração e verificação dos documentos para IA
+llms.txt                   # Índice para assistentes de programação
+llms-full.txt              # Guias e exemplos completos
+.github/workflows/         # PHP, testes MCP e verificação dos documentos
 ```
 
 ## Testar antes de adaptar
@@ -129,7 +147,18 @@ $env:MVO_PANEL_PATH = 'C:/xampp/htdocs/mvo-panel'
 php "$env:MVO_PANEL_PATH/vendor/bin/phpunit" -c phpunit.xml --no-progress
 ```
 
-Não é preciso copiar os módulos para executar essa suíte. Consulte [requisitos, comandos e limitações](docs/testing.md). O GitHub Actions verifica a sintaxe; os testes de integração exigem uma instalação local e não recebem código ou credenciais do painel pelo CI público.
+Não é preciso copiar os módulos para executar essa suíte. Consulte [requisitos, comandos e limitações](docs/testing.md). Os testes PHP de integração exigem uma instalação local e não recebem código ou credenciais do painel pelo CI público.
+
+Para validar o MCP e os documentos de IA, com Node.js 22+:
+
+```bash
+npm ci
+npm run lint
+npm run docs:check
+npm test
+```
+
+Ao alterar guias ou exemplos, execute `npm run docs:build` e versione `llms.txt` e `llms-full.txt`. O GitHub Actions verifica os documentos e o protocolo MCP em Node 22/24, além do lint PHP 8.2/8.3/8.4.
 
 ## Faça o exemplo virar sua extensão
 
