@@ -44,6 +44,8 @@ O bootstrap carrega a instalação apontada e suas configurações. **Não apont
 | Addon | Descoberta, ciclo básico, página declarada, página desconhecida e HTML escapado. |
 | Idiomas | Personalização em `pt_BR` aplicada ao texto padrão, preservando conteúdo cadastrado pela empresa. |
 | Server | Conexão e ciclo completo por HTTP real, repetição de criação e preservação da identidade remota. |
+| TPL do server | Descoberta de `renderClient`, compilação Smarty, escape de dados, campos opcionais, personalização em português e seleção de dados sem segredos. |
+| SSO | Ação permitida ao cliente, chamada HTTP à API didática, destino HTTPS autorizado, uso único/expiração declarados e URL mascarada no histórico JSON. |
 | Falhas | Entradas inválidas, autenticação, redirect, HTTP 503, JSON inválido, recusa e resposta de outro recurso. |
 | Hooks | Carregamento, eventos tipados, filtro de email com array/objeto e ausência de dados. |
 
@@ -59,6 +61,10 @@ Depois de copiar o addon, confirme no endereço real da sua instalação:
 4. Personalização em `/admin/settings/localization`: salve um texto diferente em português e confira a página. Restaure o valor de teste.
 5. Inativo: a rota retorna 404. Reativado: a configuração continua disponível.
 6. Logs da aplicação e do servidor web: nenhum erro novo relacionado aos exemplos.
+
+Para o server, copie os três arquivos e abra um serviço ativo em `/client/services/<id>` com o cliente proprietário. Na aba Gerenciamento, confirme o bloco de resumo e os campos locais. Em um serviço suspenso, a página deve abrir sem o bloco; outro cliente não deve obter acesso ao serviço. Confira a personalização dos rótulos no editor de idiomas e restaure os valores de teste.
+
+Para SSO, configure `panel_url` e a emissão de sessões da API do seu provedor em homologação. O botão envia POST com CSRF e deve redirecionar somente ao destino autorizado. Confirme que a ação é recusada sem CSRF, para serviço suspenso ou pertencente a outro cliente. O histórico JSON deve mostrar `[redacted]` no lugar da URL transitória. A API de teste da suíte não fornece uma sessão real de um painel comercial.
 
 Use `curl` para conferir o HTTP, substituindo o endereço pelo configurado na sua instalação:
 

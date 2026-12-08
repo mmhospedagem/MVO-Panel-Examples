@@ -2,26 +2,54 @@
 declare(strict_types=1);
 namespace MvoExamples\Server;
 
-use App\Modules\Contracts\ProvisioningProviderInterface;
+use App\Modules\Contracts\{ProvisioningProviderInterface, ProvidesModuleOperations};
 use App\Modules\DTO\{ModuleContext, ModuleMetadata, ModuleResult};
 
-final class ExampleServer implements ProvisioningProviderInterface
+final class ExampleServer implements ProvisioningProviderInterface, ProvidesModuleOperations
 {
     public function metadata(): ModuleMetadata
     {
-        return new ModuleMetadata('example_server', ui_text('Exemplo: servidor didático'), '1.0.0', 'server', 'MVO');
+        return new ModuleMetadata('example_server', ui_text('Exemplo: servidor didático'), '1.0.1', 'server', 'MVO');
     }
     public function settings(): array
     {
         return [
             'api_url' => ['friendly_name' => ui_text('URL da API didática'), 'type' => 'text'],
             'api_token' => ['friendly_name' => ui_text('Token da API'), 'type' => 'secret'],
+            'panel_url' => ['friendly_name' => ui_text('URL HTTPS do painel do provedor'), 'type' => 'text'],
             'plan' => ['friendly_name' => ui_text('Plano remoto do produto'), 'type' => 'text'],
         ];
     }
     public function install(): ModuleResult { return ModuleResult::success(); }
     public function uninstall(): ModuleResult { return ModuleResult::success(); }
     public function upgrade(string $fromVersion): ModuleResult { return ModuleResult::success(); }
+
+    // Operações adicionais precisam ser declaradas para o gerenciador descobri-las.
+    public function operations(): array { return ['renderClient', 'clientActions', 'clientSso']; }
+
+    public function invoke(string $operation, ModuleContext $context): mixed
+    {
+        return match ($operation) {
+            'renderClient' => $this->renderClient($context),
+            'clientActions' => ['clientSso'],
+            'clientSso' => $this->service($context, 'sso'),
+            default => throw new \InvalidArgumentException(ui_text('Operação não suportada pelo módulo de exemplo.')),
+        };
+    }
+
+    public function renderClient(ModuleContext $context): array
+    {
+        $id = filter_var($context->get('service_id'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if ($id === false) throw new \InvalidArgumentException(ui_text('service_id deve ser um inteiro positivo.'));
+        $product = (array) $context->get('module_config', []);
+        // Exponha somente os campos de apresentação; o contexto também pode conter segredos.
+        return ['template' => 'clientarea', 'data' => [
+            'service_id' => $id,
+            'external_reference' => 'mvo-service-' . $id,
+            'domain' => (string) $context->get('domain', ''),
+            'plan' => trim((string) ($product['plan'] ?? '')),
+        ]];
+    }
 
     public function testConnection(ModuleContext $context): ModuleResult
     {
@@ -59,6 +87,9 @@ final class ExampleServer implements ProvisioningProviderInterface
         $config = (array) ($server['config'] ?? $context->configuration);
         $url = trim((string) ($config['api_url'] ?? ''));
         $token = trim((string) ($config['api_token'] ?? ''));
+        if ($operation === 'sso' && $this->httpsOrigin((string) ($config['panel_url'] ?? '')) === null) {
+            return ModuleResult::failure(ui_text('Configure uma URL HTTPS do painel do provedor para usar o SSO.'));
+        }
         $parts = parse_url($url);
         $local = is_array($parts) && ($parts['scheme'] ?? '') === 'http'
             && ($parts['host'] ?? '') === '127.0.0.1';
@@ -101,6 +132,20 @@ final class ExampleServer implements ProvisioningProviderInterface
                 || ($operation === 'password' && ($data['password_changed'] ?? null) !== true)) {
                 return ModuleResult::failure(ui_text('A API não confirmou a alteração do recurso solicitado.'));
             }
+            if ($operation === 'sso') {
+                $url = is_string($data['url'] ?? null) ? $data['url'] : '';
+                $origin = $this->httpsOrigin($url);
+                if ($origin === null || $origin !== $this->httpsOrigin((string) $config['panel_url'])
+                    || !is_int($data['expires_in'] ?? null) || $data['expires_in'] < 1 || $data['expires_in'] > 300
+                    || ($data['single_use'] ?? null) !== true) {
+                    return ModuleResult::failure(ui_text('A API não retornou um acesso SSO temporário válido para o painel configurado.'));
+                }
+                // O controller converte a URL em string somente para redirecionar.
+                // A serialização de hooks e last_result recebe apenas o valor mascarado.
+                return ModuleResult::success(ui_text('Acesso temporário ao painel criado.'), [
+                    'url' => new TransientSsoUrl($url), 'expires_in' => $data['expires_in'],
+                ]);
+            }
             return ModuleResult::success(ui_text('Operação confirmada pela API.'), [
                 'remote_id' => $data['remote_id'], 'external_reference' => $data['external_reference'],
             ]);
@@ -110,4 +155,22 @@ final class ExampleServer implements ProvisioningProviderInterface
             curl_close($curl);
         }
     }
+
+    private function httpsOrigin(string $url): ?array
+    {
+        if (!filter_var($url, FILTER_VALIDATE_URL) || preg_match('/[\x00-\x20\x7f]/', $url)) return null;
+        $parts = parse_url($url);
+        if (!is_array($parts) || strtolower($parts['scheme'] ?? '') !== 'https' || empty($parts['host'])
+            || isset($parts['user']) || isset($parts['pass']) || isset($parts['fragment'])) return null;
+        return [strtolower($parts['host']), $parts['port'] ?? 443];
+    }
+}
+
+/** Valor transitório: JSON e diagnóstico não devem persistir o segredo de acesso. */
+final readonly class TransientSsoUrl implements \Stringable, \JsonSerializable
+{
+    public function __construct(#[\SensitiveParameter] private string $url) {}
+    public function __toString(): string { return $this->url; }
+    public function jsonSerialize(): string { return '[redacted]'; }
+    public function __debugInfo(): array { return ['url' => '[redacted]']; }
 }

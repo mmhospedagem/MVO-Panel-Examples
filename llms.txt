@@ -24,6 +24,7 @@ Leia o guia para IA e os contratos; preserve localização, escapes, permissões
 - [Template público do addon](https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/modules/addons/example_hello/templates/site/hello.tpl): modules/addons/example_hello/templates/site/hello.tpl
 - [Manifesto do server](https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/modules/servers/example_server/module.php): modules/servers/example_server/module.php
 - [Classe do server](https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/modules/servers/example_server/ExampleServer.php): modules/servers/example_server/ExampleServer.php
+- [Template do server na área do cliente](https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/modules/servers/example_server/clientarea.tpl): modules/servers/example_server/clientarea.tpl
 - [Hook de fatura paga](https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/hooks/10-invoice-paid.php): hooks/10-invoice-paid.php
 - [Hook de variáveis de email](https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/hooks/20-email-variables.php): hooks/20-email-variables.php
 - [Hook de ciclo do serviço](https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/hooks/30-service-lifecycle.php): hooks/30-service-lifecycle.php

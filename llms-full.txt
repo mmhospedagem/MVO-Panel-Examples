@@ -33,7 +33,7 @@ Exemplos em PHP para criar páginas, provisionar serviços e reagir aos eventos 
 | Quero… | Comece por | O que o exemplo demonstra |
 | --- | --- | --- |
 | Criar um addon | [`example_hello`](modules/addons/example_hello/) | Manifesto, configuração, área administrativa, área do cliente e página pública com Smarty. |
-| Integrar um provedor | [`example_server`](modules/servers/example_server/) | Conexão, criação, suspensão, reativação, encerramento, troca de plano e senha via HTTP/JSON. |
+| Integrar um provedor | [`example_server`](modules/servers/example_server/) | Provisionamento via HTTP/JSON, `clientarea.tpl` e botão de SSO com sessão temporária. |
 | Reagir a uma fatura paga | [`10-invoice-paid.php`](hooks/10-invoice-paid.php) | Listener tipado de `InvoicePaid` e registro mínimo no log. |
 | Acrescentar variáveis a um email | [`20-email-variables.php`](hooks/20-email-variables.php) | Filtro `EmailPreSend`, seleção de template e retorno de variáveis. |
 | Acompanhar serviços | [`30-service-lifecycle.php`](hooks/30-service-lifecycle.php) | Listener de `ServiceChanged` com seleção das ações relevantes. |
@@ -135,7 +135,8 @@ modules/
 │   └── templates/site/hello.tpl
 └── servers/example_server/
     ├── module.php
-    └── ExampleServer.php
+    ├── ExampleServer.php
+    └── clientarea.tpl
 hooks/
 ├── 10-invoice-paid.php
 ├── 20-email-variables.php
@@ -230,6 +231,8 @@ Os arquivos `llms` são convenções para facilitar a leitura. Eles não executa
 - `ModuleResult::success()` e `failure()` representam o resultado confirmado da operação.
 - Não invente tabelas, colunas, rotas, métodos do núcleo ou eventos. Consulte a instalação quando o contrato público não cobrir o caso.
 - O PHP do painel carrega o manifesto e a classe. Não copie implementações do núcleo para a extensão.
+- Para incluir um TPL na área do cliente de um server, implemente `ProvidesModuleOperations`, declare `renderClient` em `operations()` e retorne template/dados por `invoke()`. Inclua `clientarea.tpl` na pasta do módulo e use `$moduleData`, sem duplicar o layout. O MCP já gera esses três arquivos.
+- Para SSO, siga `clientActions`/`clientSso`, POST com CSRF, destino HTTPS autorizado e sessão curta emitida pelo provedor. Preserve o `TransientSsoUrl` do exemplo para mascarar o endereço na serialização de hooks e histórico; não gere sessões ao renderizar o TPL.
 
 ### Textos e HTML
 
@@ -347,6 +350,22 @@ No exemplo, URL e token vêm de `get('server')['config']`; plano vem de `get('mo
 
 As opções da classe usam campos `friendly_name` e `type`; `secret` identifica o campo de token. Veja o [protocolo didático](../modules/servers/example_server/README.md) para os payloads e confirmações esperadas. Um provedor comercial tem seu próprio protocolo e precisa de adaptação.
 
+### Template na área do cliente
+
+Operações adicionais de servidor usam `App\Modules\Contracts\ProvidesModuleOperations`, com `operations(): array` e `invoke(string $operation, ModuleContext $context): mixed`. O exemplo declara `renderClient` na lista e o encaminha ao método correspondente.
+
+O retorno dessa operação é `['template' => 'clientarea', 'data' => $dados]`. Na visualização de um serviço ativo, o controller completa o nome curto como `servers/<modulo>/clientarea.tpl`. O TPL fica na própria pasta do módulo, recebe `$moduleData` e é incluído no layout existente. Ele não precisa herdar outro layout.
+
+Os campos selecionados pelo exemplo são `service_id`, `external_reference`, `domain` e `plan`. A referência é derivada do ID local, e o plano vem de `module_config`. Esses dados não representam uma consulta em tempo real ao provedor. O controller valida o cliente proprietário antes de executar a operação, e o template escapa os valores recebidos.
+
+### SSO por ação do cliente
+
+O exemplo registra `clientActions` e `clientSso` em `operations()`. `clientActions` retorna `['clientSso']`; o formulário do TPL envia POST com CSRF à rota `client.services.module-action`, com parâmetros `id` e `operation: clientSso`.
+
+`invoke('clientSso', $context)` solicita uma sessão à API e retorna `ModuleResult`. O destino deve corresponder ao host e à porta HTTPS configurados em `panel_url`, com identidade do recurso confirmada, expiração curta e indicação de uso único. O provedor deve garantir essas propriedades na emissão e no consumo da sessão.
+
+No resultado, `data.url` contém um `TransientSsoUrl`: ele implementa `Stringable` para o controller efetuar o redirect e `JsonSerializable` para mascarar o valor em hooks e no histórico de provisionamento. Os dados do TPL não incluem essa URL. Veja o [fluxo e contrato didático de SSO](../modules/servers/example_server/README.md#sso-acessar-o-painel-do-provedor).
+
 ## Hooks e EventService
 
 Cada `hooks/*.php` retorna uma função de registro que recebe `App\Services\EventService`.
@@ -460,6 +479,8 @@ O bootstrap carrega a instalação apontada e suas configurações. **Não apont
 | Addon | Descoberta, ciclo básico, página declarada, página desconhecida e HTML escapado. |
 | Idiomas | Personalização em `pt_BR` aplicada ao texto padrão, preservando conteúdo cadastrado pela empresa. |
 | Server | Conexão e ciclo completo por HTTP real, repetição de criação e preservação da identidade remota. |
+| TPL do server | Descoberta de `renderClient`, compilação Smarty, escape de dados, campos opcionais, personalização em português e seleção de dados sem segredos. |
+| SSO | Ação permitida ao cliente, chamada HTTP à API didática, destino HTTPS autorizado, uso único/expiração declarados e URL mascarada no histórico JSON. |
 | Falhas | Entradas inválidas, autenticação, redirect, HTTP 503, JSON inválido, recusa e resposta de outro recurso. |
 | Hooks | Carregamento, eventos tipados, filtro de email com array/objeto e ausência de dados. |
 
@@ -475,6 +496,10 @@ Depois de copiar o addon, confirme no endereço real da sua instalação:
 4. Personalização em `/admin/settings/localization`: salve um texto diferente em português e confira a página. Restaure o valor de teste.
 5. Inativo: a rota retorna 404. Reativado: a configuração continua disponível.
 6. Logs da aplicação e do servidor web: nenhum erro novo relacionado aos exemplos.
+
+Para o server, copie os três arquivos e abra um serviço ativo em `/client/services/<id>` com o cliente proprietário. Na aba Gerenciamento, confirme o bloco de resumo e os campos locais. Em um serviço suspenso, a página deve abrir sem o bloco; outro cliente não deve obter acesso ao serviço. Confira a personalização dos rótulos no editor de idiomas e restaure os valores de teste.
+
+Para SSO, configure `panel_url` e a emissão de sessões da API do seu provedor em homologação. O botão envia POST com CSRF e deve redirecionar somente ao destino autorizado. Confirme que a ação é recusada sem CSRF, para serviço suspenso ou pertencente a outro cliente. O histórico JSON deve mostrar `[redacted]` no lugar da URL transitória. A API de teste da suíte não fornece uma sessão real de um painel comercial.
 
 Use `curl` para conferir o HTTP, substituindo o endereço pelo configurado na sua instalação:
 
@@ -571,6 +596,8 @@ Exemplo de argumentos para `scaffold_extension`:
 
 Ele retorna manifesto, classe e template, com namespace próprio, paths ajustados e rota `/custom-acme-boas-vindas`. A IA pode revisar e aplicar esses arquivos usando as ferramentas de edição do cliente. A geração prepara uma base: o comportamento específico do pedido ainda precisa ser implementado e validado.
 
+Para `kind: server`, a saída também contém três arquivos: manifesto, classe e `clientarea.tpl`. A classe registra `renderClient`, `clientActions` e `clientSso` por `ProvidesModuleOperations`. O template é incluído no gerenciamento do serviço ativo, recebe os campos locais em `$moduleData` e inclui o botão POST de SSO. A emissão da sessão usa a API didática e deve ser adaptada ao provedor real.
+
 Exemplo para validar o manifesto gerado:
 
 ```json
@@ -656,13 +683,56 @@ Fonte: https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/mo
 
 # Server · Provedor didático
 
-Implementa `ProvisioningProviderInterface` usando POST JSON com autenticação Bearer. É uma referência para a sua integração; a API abaixo é didática.
+Implementa `ProvisioningProviderInterface` usando POST JSON com autenticação Bearer e oferece um template na área do cliente por `ProvidesModuleOperations`. É uma referência para a sua integração; a API abaixo é didática.
+
+| Arquivo | Responsabilidade |
+| --- | --- |
+| `module.php` | Manifesto do módulo. |
+| `ExampleServer.php` | Provisionamento e operação adicional `renderClient`. |
+| `clientarea.tpl` | Fragmento Smarty exibido no gerenciamento do serviço do cliente. |
 
 ## Instalação
 
-Copie esta pasta para `modules/servers/example_server/`. Preserve destinos existentes. Em `/admin/servers`, cadastre um servidor com o módulo **Exemplo: servidor didático**. Informe `api_url` e `api_token` na configuração do servidor. Configure o produto com o mesmo módulo, o servidor associado e `plan` nas opções do produto.
+Copie esta pasta para `modules/servers/example_server/`. Preserve destinos existentes. Em `/admin/servers`, cadastre um servidor com o módulo **Exemplo: servidor didático**. Informe `api_url`, `api_token` e `panel_url` na configuração do servidor. `panel_url` é a URL HTTPS do painel de destino, como `https://panel.example.test`, e é exigida pelo SSO. Configure o produto com o mesmo módulo, o servidor associado e `plan` nas opções do produto.
 
 Execute o inventário de idiomas do painel após copiar. Aplique o mesmo cuidado com sintaxe, testes e logs descrito no [guia de testes](../../../docs/testing.md).
+
+## Área do cliente
+
+Copie também `clientarea.tpl`, mantendo-o ao lado de `ExampleServer.php` e `module.php`. Vincule o módulo ao produto/servidor e abra um **serviço ativo** em `/client/services/<id>`, com a conta do cliente proprietário. A aba **Gerenciamento** apresenta o resumo do exemplo.
+
+A classe declara `renderClient`, `clientActions` e `clientSso` em `operations()` e implementa `invoke()`, que encaminha cada operação. Apenas criar um método com esse nome não o registra no gerenciador de módulos de servidor.
+
+`renderClient()` retorna `['template' => 'clientarea', 'data' => ...]`. O controller resolve o nome curto para `servers/<id-do-modulo>/clientarea.tpl` e inclui o arquivo com os dados em **`$moduleData`**. Por isso o TPL é um fragmento: não contém `{extends file="layout.tpl"}` nem duplica a página inteira.
+
+O resumo mostra o ID e a referência externa derivada do serviço. Domínio e plano aparecem quando informados. São dados locais recebidos pelo contexto, sem consulta à API nem confirmação de estado remoto. A classe seleciona somente os quatro campos de apresentação; tokens, senhas e o restante do contexto não são enviados ao TPL. Todos os valores são escapados, e os rótulos usam `|ui_text|escape`.
+
+O painel controla autenticação, propriedade do serviço e a apresentação do módulo somente quando o serviço está ativo. Serviços suspensos continuam com sua página, sem esse bloco de gerenciamento. Para personalizar os rótulos, gere o catálogo e edite em `/admin/settings/localization`, inclusive em português.
+
+## SSO: acessar o painel do provedor
+
+O TPL inclui o botão **Acessar painel do provedor**. Ele envia um formulário **POST**, com o token CSRF, para a rota nativa `client.services.module-action`, operação `clientSso`. A lista retornada por `clientActions` libera somente essa ação para o cliente. O painel confirma autenticação, propriedade do serviço e status ativo antes de chamar o módulo.
+
+Somente ao clicar no botão, o servidor envia `operation: sso` e a referência do serviço à API autenticada. O token administrativo da API permanece no servidor. A resposta didática deve confirmar a identidade do recurso e fornecer:
+
+```json
+{
+  "ok": true,
+  "data": {
+    "remote_id": "demo-1",
+    "external_reference": "mvo-service-42",
+    "url": "https://panel.example.test/session/VALOR_EFEMERO",
+    "expires_in": 60,
+    "single_use": true
+  }
+}
+```
+
+O módulo exige HTTPS, host e porta correspondentes a `panel_url`, sem credenciais na URL nem fragmento, validade declarada de 1 a 300 segundos e `single_use: true`. O provedor real é responsável por garantir uso único, expiração e vínculo da sessão à conta correta. A fixture gera somente uma URL fictícia para testes, sem autenticar um painel comercial.
+
+O resultado usa `ModuleResult::success()` com `data.url`. A URL é um objeto `TransientSsoUrl`, definido no mesmo arquivo: a conversão explícita para string entrega o endereço ao redirect do controller, enquanto JSON e diagnóstico devolvem `[redacted]`. Isso preserva a URL transitória fora do `last_result` e da serialização dos hooks. Não converta esse valor em string para logs, histórico ou templates. A página inicial recebe somente dados locais; ela não contém uma sessão SSO pré-gerada.
+
+Em falhas, o módulo retorna `ModuleResult::failure()` e o painel volta ao serviço com a mensagem correspondente. Não há redirect para um host não autorizado. Ao integrar seu provedor, adapte a emissão da sessão ao contrato real e mantenha a validação do destino.
 
 ## Contexto recebido
 
@@ -672,6 +742,7 @@ Execute o inventário de idiomas do painel após copiar. Aplique o mesmo cuidado
 | Plano | `$context->get('module_config')['plan']` |
 | ID local | `$context->get('service_id')`, inteiro positivo |
 | Nova senha | `$context->get('password')`, mínimo de 12 bytes no exemplo |
+| Origem HTTPS autorizada para o SSO | `panel_url` na configuração do servidor |
 
 `api_token` usa o tipo de campo `secret`. Não coloque credenciais em `module_config`. O servidor deriva `external_reference` como `mvo-service-<service_id>` e exige que a resposta confirme essa mesma referência.
 
@@ -711,8 +782,9 @@ Resposta de criação:
 | `terminateService` | `terminate` | `status: terminated` |
 | `changePackage` | `package` | `plan` igual ao plano enviado |
 | `changePassword` | `password` | `password_changed: true` |
+| `clientSso` via `invoke()` | `sso` | URL de destino autorizada, `expires_in` e `single_use` |
 
-Toda operação de serviço exige `remote_id` não vazio e `external_reference` correspondente. Criação e troca de plano incluem `plan`; troca de senha inclui `password`. O `ping` envia payload vazio. Falhas retornam `ModuleResult::failure()` com mensagem localizável; sucesso de serviço devolve somente os identificadores confirmados.
+Toda operação de serviço exige `remote_id` não vazio e `external_reference` correspondente. Criação e troca de plano incluem `plan`; troca de senha inclui `password`. O `ping` envia payload vazio. Falhas retornam `ModuleResult::failure()` com mensagem localizável; sucesso de provisionamento devolve os identificadores confirmados. O SSO devolve o destino transitório e a validade, conforme a seção própria.
 
 ## Comportamento HTTP
 
@@ -727,6 +799,8 @@ Toda operação de serviço exige `remote_id` não vazio e `external_reference` 
 A suíte sobe `tests/fixtures/provider.php` automaticamente, escolhe uma porta livre, cria um token aleatório e remove processo, estado e logs temporários no final. **Não instale essa fixture como endpoint público.**
 
 Antes de integrar um provedor real, adapte endpoint, autenticação, payloads e validação das respostas. Defina idempotência, conciliação de operações incertas e armazenamento da identidade remota. A API temporária reutiliza a referência para demonstrar repetição de criação sem duplicação; esse comportamento precisa ser implementado pelo provedor real.
+
+Ao gerar um server pelo MCP, `get_example` e `scaffold_extension` incluem os três arquivos, com o TPL na pasta do novo módulo. Adapte os dados selecionados no PHP e os campos apresentados no template em conjunto.
 
 ---
 
@@ -915,26 +989,54 @@ Fonte: https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/mo
 declare(strict_types=1);
 namespace MvoExamples\Server;
 
-use App\Modules\Contracts\ProvisioningProviderInterface;
+use App\Modules\Contracts\{ProvisioningProviderInterface, ProvidesModuleOperations};
 use App\Modules\DTO\{ModuleContext, ModuleMetadata, ModuleResult};
 
-final class ExampleServer implements ProvisioningProviderInterface
+final class ExampleServer implements ProvisioningProviderInterface, ProvidesModuleOperations
 {
     public function metadata(): ModuleMetadata
     {
-        return new ModuleMetadata('example_server', ui_text('Exemplo: servidor didático'), '1.0.0', 'server', 'MVO');
+        return new ModuleMetadata('example_server', ui_text('Exemplo: servidor didático'), '1.0.1', 'server', 'MVO');
     }
     public function settings(): array
     {
         return [
             'api_url' => ['friendly_name' => ui_text('URL da API didática'), 'type' => 'text'],
             'api_token' => ['friendly_name' => ui_text('Token da API'), 'type' => 'secret'],
+            'panel_url' => ['friendly_name' => ui_text('URL HTTPS do painel do provedor'), 'type' => 'text'],
             'plan' => ['friendly_name' => ui_text('Plano remoto do produto'), 'type' => 'text'],
         ];
     }
     public function install(): ModuleResult { return ModuleResult::success(); }
     public function uninstall(): ModuleResult { return ModuleResult::success(); }
     public function upgrade(string $fromVersion): ModuleResult { return ModuleResult::success(); }
+
+    // Operações adicionais precisam ser declaradas para o gerenciador descobri-las.
+    public function operations(): array { return ['renderClient', 'clientActions', 'clientSso']; }
+
+    public function invoke(string $operation, ModuleContext $context): mixed
+    {
+        return match ($operation) {
+            'renderClient' => $this->renderClient($context),
+            'clientActions' => ['clientSso'],
+            'clientSso' => $this->service($context, 'sso'),
+            default => throw new \InvalidArgumentException(ui_text('Operação não suportada pelo módulo de exemplo.')),
+        };
+    }
+
+    public function renderClient(ModuleContext $context): array
+    {
+        $id = filter_var($context->get('service_id'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if ($id === false) throw new \InvalidArgumentException(ui_text('service_id deve ser um inteiro positivo.'));
+        $product = (array) $context->get('module_config', []);
+        // Exponha somente os campos de apresentação; o contexto também pode conter segredos.
+        return ['template' => 'clientarea', 'data' => [
+            'service_id' => $id,
+            'external_reference' => 'mvo-service-' . $id,
+            'domain' => (string) $context->get('domain', ''),
+            'plan' => trim((string) ($product['plan'] ?? '')),
+        ]];
+    }
 
     public function testConnection(ModuleContext $context): ModuleResult
     {
@@ -972,6 +1074,9 @@ final class ExampleServer implements ProvisioningProviderInterface
         $config = (array) ($server['config'] ?? $context->configuration);
         $url = trim((string) ($config['api_url'] ?? ''));
         $token = trim((string) ($config['api_token'] ?? ''));
+        if ($operation === 'sso' && $this->httpsOrigin((string) ($config['panel_url'] ?? '')) === null) {
+            return ModuleResult::failure(ui_text('Configure uma URL HTTPS do painel do provedor para usar o SSO.'));
+        }
         $parts = parse_url($url);
         $local = is_array($parts) && ($parts['scheme'] ?? '') === 'http'
             && ($parts['host'] ?? '') === '127.0.0.1';
@@ -1014,6 +1119,20 @@ final class ExampleServer implements ProvisioningProviderInterface
                 || ($operation === 'password' && ($data['password_changed'] ?? null) !== true)) {
                 return ModuleResult::failure(ui_text('A API não confirmou a alteração do recurso solicitado.'));
             }
+            if ($operation === 'sso') {
+                $url = is_string($data['url'] ?? null) ? $data['url'] : '';
+                $origin = $this->httpsOrigin($url);
+                if ($origin === null || $origin !== $this->httpsOrigin((string) $config['panel_url'])
+                    || !is_int($data['expires_in'] ?? null) || $data['expires_in'] < 1 || $data['expires_in'] > 300
+                    || ($data['single_use'] ?? null) !== true) {
+                    return ModuleResult::failure(ui_text('A API não retornou um acesso SSO temporário válido para o painel configurado.'));
+                }
+                // O controller converte a URL em string somente para redirecionar.
+                // A serialização de hooks e last_result recebe apenas o valor mascarado.
+                return ModuleResult::success(ui_text('Acesso temporário ao painel criado.'), [
+                    'url' => new TransientSsoUrl($url), 'expires_in' => $data['expires_in'],
+                ]);
+            }
             return ModuleResult::success(ui_text('Operação confirmada pela API.'), [
                 'remote_id' => $data['remote_id'], 'external_reference' => $data['external_reference'],
             ]);
@@ -1023,7 +1142,59 @@ final class ExampleServer implements ProvisioningProviderInterface
             curl_close($curl);
         }
     }
+
+    private function httpsOrigin(string $url): ?array
+    {
+        if (!filter_var($url, FILTER_VALIDATE_URL) || preg_match('/[\x00-\x20\x7f]/', $url)) return null;
+        $parts = parse_url($url);
+        if (!is_array($parts) || strtolower($parts['scheme'] ?? '') !== 'https' || empty($parts['host'])
+            || isset($parts['user']) || isset($parts['pass']) || isset($parts['fragment'])) return null;
+        return [strtolower($parts['host']), $parts['port'] ?? 443];
+    }
 }
+
+/** Valor transitório: JSON e diagnóstico não devem persistir o segredo de acesso. */
+final readonly class TransientSsoUrl implements \Stringable, \JsonSerializable
+{
+    public function __construct(#[\SensitiveParameter] private string $url) {}
+    public function __toString(): string { return $this->url; }
+    public function jsonSerialize(): string { return '[redacted]'; }
+    public function __debugInfo(): array { return ['url' => '[redacted]']; }
+}
+~~~~
+
+---
+
+# Template do server na área do cliente
+
+Fonte: https://raw.githubusercontent.com/mmhospedagem/MVO-Panel-Examples/main/modules/servers/example_server/clientarea.tpl
+
+~~~~smarty
+{* Fragmento incluído pelo painel em Gerenciamento, sem herdar outro layout. *}
+<section class="card" data-mvo-example-server>
+    <div class="card-body">
+        <h2 class="h5">{'Resumo do serviço de exemplo'|ui_text|escape}</h2>
+        <p class="text-muted">{'Dados locais do serviço, sem consulta à API do provedor.'|ui_text|escape}</p>
+        <dl class="row mb-0">
+            <dt class="col-sm-4">{'Identificador do serviço'|ui_text|escape}</dt>
+            <dd class="col-sm-8">#{$moduleData.service_id|escape}</dd>
+            <dt class="col-sm-4">{'Referência externa'|ui_text|escape}</dt>
+            <dd class="col-sm-8">{$moduleData.external_reference|escape}</dd>
+            {if $moduleData.domain ne ''}
+                <dt class="col-sm-4">{'Domínio'|ui_text|escape}</dt>
+                <dd class="col-sm-8">{$moduleData.domain|escape}</dd>
+            {/if}
+            {if $moduleData.plan ne ''}
+                <dt class="col-sm-4">{'Plano do produto'|ui_text|escape}</dt>
+                <dd class="col-sm-8">{$moduleData.plan|escape}</dd>
+            {/if}
+        </dl>
+        <form method="post" action="{route name='client.services.module-action' params=['id'=>$moduleData.service_id,'operation'=>'clientSso']}" target="_blank" rel="noopener noreferrer" class="mt-3">
+            <input type="hidden" name="_token" value="{$csrf_token|escape}">
+            <button class="btn btn-primary" type="submit">{'Acessar painel do provedor'|ui_text|escape}</button>
+        </form>
+    </div>
+</section>
 ~~~~
 
 ---

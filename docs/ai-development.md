@@ -31,6 +31,8 @@ Os arquivos `llms` são convenções para facilitar a leitura. Eles não executa
 - `ModuleResult::success()` e `failure()` representam o resultado confirmado da operação.
 - Não invente tabelas, colunas, rotas, métodos do núcleo ou eventos. Consulte a instalação quando o contrato público não cobrir o caso.
 - O PHP do painel carrega o manifesto e a classe. Não copie implementações do núcleo para a extensão.
+- Para incluir um TPL na área do cliente de um server, implemente `ProvidesModuleOperations`, declare `renderClient` em `operations()` e retorne template/dados por `invoke()`. Inclua `clientarea.tpl` na pasta do módulo e use `$moduleData`, sem duplicar o layout. O MCP já gera esses três arquivos.
+- Para SSO, siga `clientActions`/`clientSso`, POST com CSRF, destino HTTPS autorizado e sessão curta emitida pelo provedor. Preserve o `TransientSsoUrl` do exemplo para mascarar o endereço na serialização de hooks e histórico; não gere sessões ao renderizar o TPL.
 
 ### Textos e HTML
 

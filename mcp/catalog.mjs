@@ -17,6 +17,7 @@ export const ENTRIES = Object.freeze([
   { id: 'addon-template', title: 'Template público do addon', path: 'modules/addons/example_hello/templates/site/hello.tpl', group: 'example' },
   { id: 'server-manifest', title: 'Manifesto do server', path: 'modules/servers/example_server/module.php', group: 'example' },
   { id: 'server-class', title: 'Classe do server', path: 'modules/servers/example_server/ExampleServer.php', group: 'example' },
+  { id: 'server-template', title: 'Template do server na área do cliente', path: 'modules/servers/example_server/clientarea.tpl', group: 'example' },
   { id: 'hook-invoice', title: 'Hook de fatura paga', path: 'hooks/10-invoice-paid.php', group: 'example' },
   { id: 'hook-email', title: 'Hook de variáveis de email', path: 'hooks/20-email-variables.php', group: 'example' },
   { id: 'hook-service', title: 'Hook de ciclo do serviço', path: 'hooks/30-service-lifecycle.php', group: 'example' },

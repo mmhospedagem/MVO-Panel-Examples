@@ -14,3 +14,5 @@ $_SERVER['HTTP_HOST'] = 'localhost';
 require_once $panel . '/vendor/autoload.php';
 $GLOBALS['app'] = \App\Core\Application::bootstrap();
 app(\App\Core\Session::class);
+$router = app(\App\Core\Router::class);
+require $panel . '/routes/web.php';

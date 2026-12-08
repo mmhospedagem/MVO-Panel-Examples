@@ -20,7 +20,7 @@ export const scaffoldSchema = z.object({
 
 const EXAMPLE_IDS = {
   addon: ['addon-manifest', 'addon-class', 'addon-template'],
-  server: ['server-manifest', 'server-class'],
+  server: ['server-manifest', 'server-class', 'server-template'],
   'invoice-paid': ['hook-invoice'],
   'email-variables': ['hook-email'],
   'service-lifecycle': ['hook-service'],

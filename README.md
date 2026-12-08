@@ -21,7 +21,7 @@ Exemplos em PHP para criar páginas, provisionar serviços e reagir aos eventos 
 | Quero… | Comece por | O que o exemplo demonstra |
 | --- | --- | --- |
 | Criar um addon | [`example_hello`](modules/addons/example_hello/) | Manifesto, configuração, área administrativa, área do cliente e página pública com Smarty. |
-| Integrar um provedor | [`example_server`](modules/servers/example_server/) | Conexão, criação, suspensão, reativação, encerramento, troca de plano e senha via HTTP/JSON. |
+| Integrar um provedor | [`example_server`](modules/servers/example_server/) | Provisionamento via HTTP/JSON, `clientarea.tpl` e botão de SSO com sessão temporária. |
 | Reagir a uma fatura paga | [`10-invoice-paid.php`](hooks/10-invoice-paid.php) | Listener tipado de `InvoicePaid` e registro mínimo no log. |
 | Acrescentar variáveis a um email | [`20-email-variables.php`](hooks/20-email-variables.php) | Filtro `EmailPreSend`, seleção de template e retorno de variáveis. |
 | Acompanhar serviços | [`30-service-lifecycle.php`](hooks/30-service-lifecycle.php) | Listener de `ServiceChanged` com seleção das ações relevantes. |
@@ -123,7 +123,8 @@ modules/
 │   └── templates/site/hello.tpl
 └── servers/example_server/
     ├── module.php
-    └── ExampleServer.php
+    ├── ExampleServer.php
+    └── clientarea.tpl
 hooks/
 ├── 10-invoice-paid.php
 ├── 20-email-variables.php

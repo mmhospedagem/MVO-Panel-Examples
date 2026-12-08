@@ -69,6 +69,22 @@ No exemplo, URL e token vêm de `get('server')['config']`; plano vem de `get('mo
 
 As opções da classe usam campos `friendly_name` e `type`; `secret` identifica o campo de token. Veja o [protocolo didático](../modules/servers/example_server/README.md) para os payloads e confirmações esperadas. Um provedor comercial tem seu próprio protocolo e precisa de adaptação.
 
+### Template na área do cliente
+
+Operações adicionais de servidor usam `App\Modules\Contracts\ProvidesModuleOperations`, com `operations(): array` e `invoke(string $operation, ModuleContext $context): mixed`. O exemplo declara `renderClient` na lista e o encaminha ao método correspondente.
+
+O retorno dessa operação é `['template' => 'clientarea', 'data' => $dados]`. Na visualização de um serviço ativo, o controller completa o nome curto como `servers/<modulo>/clientarea.tpl`. O TPL fica na própria pasta do módulo, recebe `$moduleData` e é incluído no layout existente. Ele não precisa herdar outro layout.
+
+Os campos selecionados pelo exemplo são `service_id`, `external_reference`, `domain` e `plan`. A referência é derivada do ID local, e o plano vem de `module_config`. Esses dados não representam uma consulta em tempo real ao provedor. O controller valida o cliente proprietário antes de executar a operação, e o template escapa os valores recebidos.
+
+### SSO por ação do cliente
+
+O exemplo registra `clientActions` e `clientSso` em `operations()`. `clientActions` retorna `['clientSso']`; o formulário do TPL envia POST com CSRF à rota `client.services.module-action`, com parâmetros `id` e `operation: clientSso`.
+
+`invoke('clientSso', $context)` solicita uma sessão à API e retorna `ModuleResult`. O destino deve corresponder ao host e à porta HTTPS configurados em `panel_url`, com identidade do recurso confirmada, expiração curta e indicação de uso único. O provedor deve garantir essas propriedades na emissão e no consumo da sessão.
+
+No resultado, `data.url` contém um `TransientSsoUrl`: ele implementa `Stringable` para o controller efetuar o redirect e `JsonSerializable` para mascarar o valor em hooks e no histórico de provisionamento. Os dados do TPL não incluem essa URL. Veja o [fluxo e contrato didático de SSO](../modules/servers/example_server/README.md#sso-acessar-o-painel-do-provedor).
+
 ## Hooks e EventService
 
 Cada `hooks/*.php` retorna uma função de registro que recebe `App\Services\EventService`.

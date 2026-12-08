@@ -55,6 +55,8 @@ Exemplo de argumentos para `scaffold_extension`:
 
 Ele retorna manifesto, classe e template, com namespace próprio, paths ajustados e rota `/custom-acme-boas-vindas`. A IA pode revisar e aplicar esses arquivos usando as ferramentas de edição do cliente. A geração prepara uma base: o comportamento específico do pedido ainda precisa ser implementado e validado.
 
+Para `kind: server`, a saída também contém três arquivos: manifesto, classe e `clientarea.tpl`. A classe registra `renderClient`, `clientActions` e `clientSso` por `ProvidesModuleOperations`. O template é incluído no gerenciamento do serviço ativo, recebe os campos locais em `$moduleData` e inclui o botão POST de SSO. A emissão da sessão usa a API didática e deve ser adaptada ao provedor real.
+
 Exemplo para validar o manifesto gerado:
 
 ```json

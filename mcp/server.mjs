@@ -11,7 +11,7 @@ const reply = value => ({ content: [{ type: 'text', text: JSON.stringify(value, 
 
 export function createServer(catalog, generated) {
   const resources = [...catalog, ...generated];
-  const server = new McpServer({ name: 'mvo-panel-development', version: '1.1.0' }, {
+  const server = new McpServer({ name: 'mvo-panel-development', version: '1.1.1' }, {
     instructions: 'Consulte ai-guide e contracts antes de criar personalizações. Use get_example e scaffold_extension como base. '
       + 'O MCP fornece somente conteúdo público e arquivos em memória. O cliente aplica e testa as mudanças no ambiente autorizado.',
   });

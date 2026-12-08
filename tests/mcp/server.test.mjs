@@ -33,7 +33,7 @@ test('descobre ferramentas, recursos e prompt pelo protocolo real', async () => 
     assert.ok(tool.outputSchema);
   }
   const resources = await client.listResources();
-  assert.equal(resources.resources.length, 19);
+  assert.equal(resources.resources.length, 20);
   assert.ok(resources.resources.some(resource => resource.uri === 'mvo://docs/llms-full'));
   const prompts = await client.listPrompts();
   assert.equal(prompts.prompts[0].name, 'develop_customization');
@@ -94,8 +94,13 @@ test('gera addon com identidades e caminhos correspondentes', async () => {
 test('gera servidor e hooks sem mudar os exemplos originais', async () => {
   const before = await loadCatalog();
   const server = await client.callTool({ name: 'scaffold_extension', arguments: { kind: 'server', id: 'acme_cloud' } });
+  assert.equal(server.structuredContent.files.length, 3);
   assert.equal(server.structuredContent.files[1].path, 'modules/servers/acme_cloud/AcmeCloudServer.php');
   assert.match(server.structuredContent.files[1].content, /namespace MvoCustom\\AcmeCloud;/);
+  assert.equal(server.structuredContent.files[2].path, 'modules/servers/acme_cloud/clientarea.tpl');
+  assert.match(server.structuredContent.files[2].content, /\$moduleData\.domain\|escape/);
+  assert.match(server.structuredContent.files[1].content, /'clientActions' => \['clientSso'\]/);
+  assert.match(server.structuredContent.files[2].content, /'operation'=>'clientSso'/);
   const hook = await client.callTool({ name: 'scaffold_extension', arguments: {
     kind: 'hook', id: 'acme_email', hook: 'email-variables',
   } });
@@ -153,7 +158,7 @@ test('aceita também a negociação padrão de clientes da geração anterior', 
   try {
     await legacy.connect(pipe);
     const result = await legacy.callTool({ name: 'get_example', arguments: { kind: 'server' } });
-    assert.equal(result.structuredContent.files.length, 2);
+    assert.equal(result.structuredContent.files.length, 3);
   } finally { await legacy.close(); }
   assert.equal(errors, '');
 });
