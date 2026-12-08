@@ -1,0 +1,23 @@
+# Somente exemplos e documentação pertencem a este repositório.
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.log
+*.sqlite
+*.sqlite3
+*.cookies
+*.zip
+*.tar.gz
+/vendor/
+/node_modules/
+/.phpunit.cache/
+/coverage/
+/storage/
+/uploads/
+/.idea/
+/.vscode/
+.DS_Store
+Thumbs.db
